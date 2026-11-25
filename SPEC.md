@@ -697,11 +697,11 @@ its own JSON Schema, its own OAuth scope pair (`profile.<ns>:read` and
 | Namespace | Contents (summary) | Sensitivity | Schema |
 |---|---|---|---|
 | `pcp.health` | Conditions, medications, allergies, providers, insurance | Special category | [Draft](schemas/0.3/pcp.health.schema.json) |
-| `pcp.legal` | Legal matters, contracts of record, attorney contacts | High | Reserved |
-| `pcp.family` | Family structure, dependents, important dates, emergency contacts | High | Reserved |
-| `pcp.residency` | Citizenship(s), visas, residency status, tax residency | Special category | Reserved |
-| `pcp.finance` | Accounts (references, not credentials), obligations, advisors | High | Reserved |
-| `pcp.home` | Address(es), household, vehicles | Medium | Reserved |
+| `pcp.legal` | Legal matters, contracts of record, attorney contacts | High | [Draft](schemas/0.4/pcp.legal.schema.json) |
+| `pcp.family` | Family structure, dependents, important dates, emergency contacts | High | [Draft](schemas/0.4/pcp.family.schema.json) |
+| `pcp.residency` | Citizenship(s), visas, residency status, tax residency | Special category | [Draft](schemas/0.4/pcp.residency.schema.json) |
+| `pcp.finance` | Accounts (references, not credentials), obligations, advisors | High | [Draft](schemas/0.4/pcp.finance.schema.json) |
+| `pcp.home` | Address(es), household, services, vehicles | Medium | [Draft](schemas/0.4/pcp.home.schema.json) |
 
 Extension schemas are versioned independently and registered in
 [`extensions/`](extensions/). Third parties MAY define extensions under their
@@ -719,8 +719,10 @@ for this registry.
    encrypted with a separate key from the rest of the context.
 5. **Reserved namespaces stay empty until their schema is published.** A
    server MUST NOT store, accept or return data in a `pcp.*` namespace whose
-   schema is not published in this repository. In v0.3 only `pcp.health` has
-   one; the others get schemas in v0.4.
+   schema is not published in this repository. `pcp.health` has had one
+   since v0.3, and the other five namespaces of §4.5 have one since v0.4.
+   An update that does not validate against the schema is rejected (§4.3
+   item 2).
 
 ## 5. Memory
 

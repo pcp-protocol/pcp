@@ -1,0 +1,12 @@
+{
+  "pcp_version": "0.4",
+  "addresses": [
+    {
+      "label": "Home",
+      "lines": [
+        "Calle Ejemplo 12, 3B"
+      ],
+      "door_code": "4471"
+    }
+  ]
+}
