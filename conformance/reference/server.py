@@ -229,7 +229,8 @@ def context_doc(ctx):
 def prm(ctx):
     return {"resource": Config.endpoint(ctx.id), "authorization_servers": [Config.origin()],
             "scopes_supported": DEFAULT_GRANT[ctx.kind], "bearer_methods_supported": ["header"],
-            "resource_name": f"PCP reference context {ctx.id}"}
+            "resource_name": f"PCP reference context {ctx.id}",
+            "pcp_context": f"{Config.origin()}/pcp/{ctx.id}/.well-known/pcp.json"}
 
 
 def as_metadata():

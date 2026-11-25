@@ -312,6 +312,7 @@ context is; the second says how to get a token for it. They MUST agree:
 |---|---|---|
 | `mcp_endpoint` | `resource` | Identical strings |
 | `resource_metadata` | The document's own URL | Identical; also the URL in every `WWW-Authenticate` challenge of the endpoint (§3.2) |
+| The context document's own URL | `pcp_context` | Identical |
 | `authorization_server`, if present | `authorization_servers` (its one entry) | Identical |
 | `alternate_endpoints[i]` | `resource` of the metadata served for that endpoint | Each alternate endpoint has its own metadata, whose `resource` is that endpoint (§9.8) |
 | `profile_extensions`, `connections`, `extensions` | `scopes_supported` | `scopes_supported` lists the default grant (§7.2). The scopes for extensions, connections and opt-in categories exist even when not listed there |
@@ -322,6 +323,26 @@ report the disagreement to the user. A client that starts from the MCP
 endpoint URL alone (the common case: a person pastes one URL) never needs
 the context document to connect; it needs it to show the context's kind,
 custody and features before the person consents.
+
+Such a client finds the context document in three steps, none of which
+needs a token:
+
+1. It sends a request without a token and reads `resource_metadata` from
+   the challenge (§3.2 item 4).
+2. It fetches that metadata, checks that `resource` is the URL it was
+   given, and reads `pcp_context`.
+3. It fetches the context document from that URL, and uses it only if the
+   URL has the same origin as the endpoint and the document's
+   `mcp_endpoint` and `resource_metadata` match the first two rows of the
+   table above. Otherwise it treats the context document as missing and
+   SHOULD tell the person.
+
+A server of an earlier version has no `pcp_context`. A client then tries
+`/.well-known/pcp.json` on the endpoint's origin, and uses the document it
+gets if it is a context document that passes the checks of step 3. If it is
+a root document (§2.2), the client has no context document before consent;
+it can read one after connecting, from `discovery` in the server's MCP
+capabilities (§6.6 item 1).
 
 ## 3. Transport and authorization
 
@@ -382,6 +403,11 @@ identifier is its `mcp_endpoint`, exactly.
    - `scopes_supported`: the context's default grant (§7.2), as PCP scope
      strings. It MUST NOT include `offline_access`.
    - `bearer_methods_supported`: `["header"]`.
+
+   - `pcp_context`: the URL of the context's context document (§2.1,
+     §2.2), on the same origin as `resource`. It is how a client that was
+     given only the MCP endpoint URL finds the context document before it
+     has a token (§2.5).
 
    It MAY carry `resource_name` and the other RFC 9728 fields. It MUST NOT
    carry content or personal data (§2.3).
