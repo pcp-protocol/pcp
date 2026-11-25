@@ -68,7 +68,7 @@ code. No normative changes.
   editorial changes. The [errata page](docs/errata.md) lists what has been
   reported so far.
 - **Guides:** building a small Personal server from the reference server,
-  and connecting a client.
+  and [connecting a client](docs/connect-a-client.md).
 - **Schemas in a public schema registry**, in addition to this repository's
   pages (SPEC §11).
 

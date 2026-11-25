@@ -40,6 +40,7 @@ Each item has one of these states:
 | [E-06](#e-06) | Suite README, `--allow-writes` | No required tool can remove the suite's test pages | Fixed |
 | [E-07](#e-07) | SPEC §10.3 item 4, suite | A run with `export` set to `false` can look clean | Fixed |
 | [E-08](#e-08) | SPEC §9.1.4 | `device` custody does not say who approves a grant | Moved |
+| [E-09](#e-09) | SPEC §2.2, §2.5 | A client with only the endpoint URL cannot find the context document on a host with many contexts | Open |
 
 ## Items
 
@@ -148,3 +149,25 @@ Until that is merged: anyone who declares `device` custody under v0.3 should
 apply the same rule. Without it the declaration does not hold.
 
 State: Moved to [#89](https://github.com/pcp-protocol/pcp/pull/89).
+
+### E-09
+
+**A client with only the endpoint URL cannot find the context document on a
+host with many contexts.** SPEC §2.5 says a client that starts from the MCP
+endpoint URL needs the context document "to show the context's kind, custody
+and features before the person consents". On a single-context server the
+document is at `/.well-known/pcp.json` on the origin. On a multi-context host
+it is at `<context-base>/.well-known/pcp.json` (§2.2), and nothing says how
+to get the context's base URL from its MCP endpoint: §2.2 lets the two be
+the same URL or differ, the root document's template needs a context name
+the client does not have, and the protected resource metadata does not name
+the document. The server names it in its MCP capabilities (§6.6 item 1), but
+those arrive only with a token, after consent.
+
+Until this is settled: a client tries `/.well-known/pcp.json` on the
+endpoint's origin. If that is a root document, it asks the person for the
+context's address, or shows the kind and custody after connecting, from the
+document named in `discovery`. The
+[client guide](connect-a-client.md) says the same.
+
+State: Open.

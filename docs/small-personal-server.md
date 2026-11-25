@@ -300,6 +300,8 @@ suite can check a claim, and a claim it fails is a violation (SPEC §10.3).
 
 - Run the suite on every change: see the suite's
   [README](../conformance/README.md).
+- See the server from the other side: [connect a client](connect-a-client.md)
+  walks from one URL to the first tool calls.
 - If something in the specification or the suite was unclear while you built
   this, say so on the errata issue of this repository (the
   [errata page](errata.md) lists what is already known). A failed run that
