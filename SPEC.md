@@ -12,7 +12,7 @@ migration notes (Appendix B). A server implementing this version emits
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be
 interpreted as in RFC 2119 and RFC 8174 when they appear in capitals.
 
-**Versioning.** A server emits the `pcp_version` it implements. Schemas are
+**Versioning.** A server emits the `pcp_version` it implements (§2.6). Schemas are
 versioned by path: every schema for this version has the `$id`
 `https://pcp-protocol.github.io/pcp/schemas/0.3/<file>` and lives in
 [`schemas/0.3/`](schemas/0.3/). Examples that validate against them are in
@@ -254,7 +254,7 @@ Clients MUST ignore fields they do not understand.
 
 | Field | Context doc | Root doc | Meaning |
 |---|---|---|---|
-| `pcp_version` | REQUIRED | REQUIRED | The PCP version the server implements: `"0.3"` |
+| `pcp_version` | REQUIRED | REQUIRED | The PCP version the server implements: `"0.3"` (§2.6) |
 | `kind` | REQUIRED | absent | `personal`, `work` or `team` (§1.2) |
 | `controller_type` | REQUIRED for `work`, OPTIONAL otherwise | absent | `human` or `org`: the type of the context's controller (§1.2, §9.2). MUST be `human` for a personal context |
 | `mcp_endpoint` | REQUIRED | absent | The context's MCP Streamable HTTP endpoint. It is also the context's OAuth resource identifier (§3.2) |
@@ -322,6 +322,58 @@ report the disagreement to the user. A client that starts from the MCP
 endpoint URL alone (the common case: a person pastes one URL) never needs
 the context document to connect; it needs it to show the context's kind,
 custody and features before the person consents.
+
+### 2.6 Versions and compatibility
+
+`pcp_version` names one version of this specification. It appears in the
+context document and the root document (§2.3), in the MCP extension
+declaration (§6.6 item 1), in profile documents (§4) and in the manifest of
+an archive (§8.6). This section says what the value means on the wire and
+what each side does with a value it does not know.
+
+1. **What a server emits.** A server emits the one version whose
+   requirements it meets, the same value in discovery and in the MCP
+   extension declaration. It MUST NOT emit a version while it fails a
+   requirement of that version that applies to it. A server that is moving
+   to a later version keeps emitting the earlier one until it meets the
+   later one in full. Meanwhile it MAY already offer what the later version
+   adds, as long as it still meets every requirement of the version it
+   emits.
+2. **Features are announced, not implied.** Whatever a client needs to know
+   before it uses an optional part of the protocol has its own signal: a
+   discovery field (`features`, `extensions`, `profile`), a tool in
+   `tools/list`, a scope, a schema `$id`. A client MUST decide what a
+   context offers from those signals and MUST NOT infer it from
+   `pcp_version` alone. A later version that adds an optional part adds its
+   signal with it.
+3. **A version a client does not know.** A client MUST NOT refuse a context
+   only because its `pcp_version` is later than the versions the client
+   implements. It connects, uses what it understands, and:
+   - ignores fields, frontmatter keys read from a server, `features`
+     values and tools it does not understand (§2.3);
+   - treats an error code it does not know as a failure of that call, shows
+     the message, and does not retry it in a loop (§6.3);
+   - validates a document against the schemas of the version the document
+     names, or does not reject it for the version value. A client that has
+     only the schemas of an earlier version MUST NOT reject a document
+     because its `pcp_version` is outside that schema's list.
+
+   It MAY tell the person that the context is on a later version.
+4. **A version a server does not know.** A server meets requests from
+   clients of earlier versions without being told which version they
+   implement: PCP has no version negotiation of its own, and MCP's
+   negotiation (§3.1) is about the MCP revision only. Stored documents keep
+   the `pcp_version` they were written with; a server accepts the versions
+   its schemas list (§4.1) and writes the version it implements.
+5. **What a release promises.** Before v1.0, a later v0.x MAY change what
+   an earlier one says (see the note at the top). Every release ships
+   migration notes that say, for each change, who has to act: servers,
+   clients, exporters or importers. A release SHOULD leave a client of the
+   previous version working against a server of the new one. Where a change
+   cannot, its migration note says so in its first sentence, and the
+   release notes list those changes first.
+6. **Archives** follow §8.6: an importer checks `pcp_version` and
+   `manifest_version` before it writes anything.
 
 ## 3. Transport and authorization
 
@@ -1063,6 +1115,9 @@ arguments that are not an object.
 | `locked` | The context's keys are not available for this request right now (§9.1.5) |
 | `unsupported` | An optional feature or verb the server does not implement |
 | `internal` | Anything else |
+
+A later version can add codes. A client treats a code it does not know as
+a failure of that call (§2.6 item 3).
 
 Reads of pages in partitions the caller cannot read, and of sensitive pages
 without `memory.sensitive:read`, MUST produce `not_found`, never `forbidden`
