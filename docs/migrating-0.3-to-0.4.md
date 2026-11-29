@@ -21,10 +21,10 @@ implementation keeps working unchanged.
 | Change | Who acts | What to do | State |
 |---|---|---|---|
 | A page that another approved page supersedes is left out of `memory_search` and `context_brief` by default ([#102](https://github.com/pcp-protocol/pcp/pull/102)) | Every server | Apply the `supersedes` relation in retrieval. Refuse a write that adds the relation to a target that is missing or that the caller cannot write. Check pages that already carry the relation, for example from imports: their targets start to be hidden | Proposed, draft |
-| The protected resource metadata names the context document in `pcp_context` (errata E-09) | Every server | Add the member to a document you already serve | Proposed |
+| The protected resource metadata names the context document in `pcp_context` ([#106](https://github.com/pcp-protocol/pcp/pull/106), errata E-09) | Every server | Add the member to a document you already serve | Proposed |
 | A grant's scopes can be reduced without a new consent ([#82](https://github.com/pcp-protocol/pcp/pull/82)) | Servers that offer it (SHOULD) | Check scopes on each request against the grant as it stands, not only against the token. Servers with self-contained tokens meet the 5 minute bound as they do for revocation | Proposed |
 | A change feed, `memory_changes` ([#93](https://github.com/pcp-protocol/pcp/pull/93)) | Nothing | The tool and its `changes` feature are optional | Proposed |
-| Schemas for `pcp.residency`, `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home` | Nothing | The namespaces were reserved and empty. A server may now offer them | Proposed |
+| Schemas for `pcp.residency`, `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home` ([#108](https://github.com/pcp-protocol/pcp/pull/108)) | Nothing | The namespaces were reserved and empty. A server may now offer them | Proposed |
 
 ## Servers with connections
 
@@ -76,7 +76,7 @@ where it sees something new:
 | Narrowed grants ([#82](https://github.com/pcp-protocol/pcp/pull/82)) | A call that worked now gets `403` with `insufficient_scope` | Handle step-up as before |
 | Superseded pages are left out by default ([#102](https://github.com/pcp-protocol/pcp/pull/102)) | Fewer results | Clients that resolved `supersedes` themselves keep working. Pass `include_superseded` to see them |
 | Sealed pages ([#96](https://github.com/pcp-protocol/pcp/pull/96)) | Pages without a path or a body | Tell the person that some pages are sealed |
-| `pcp_context` in the protected resource metadata | A new member | Use it to find the context document before consent |
+| `pcp_context` in the protected resource metadata ([#106](https://github.com/pcp-protocol/pcp/pull/106)) | A new member | Use it to find the context document before consent |
 
 ## Order
 
@@ -87,7 +87,7 @@ Some of the proposed changes build on others, and are merged in that order:
 - [#96](https://github.com/pcp-protocol/pcp/pull/96) after #91 and
   [#93](https://github.com/pcp-protocol/pcp/pull/93), then
   [#98](https://github.com/pcp-protocol/pcp/pull/98).
-- The schemas for the five profile namespaces after
+- The schemas for the five profile namespaces ([#108](https://github.com/pcp-protocol/pcp/pull/108)) after
   [#77](https://github.com/pcp-protocol/pcp/pull/77).
 
 ## Not yet covered
