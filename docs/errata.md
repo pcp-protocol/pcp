@@ -40,7 +40,7 @@ Each item has one of these states:
 | [E-06](#e-06) | Suite README, `--allow-writes` | No required tool can remove the suite's test pages | Fixed |
 | [E-07](#e-07) | SPEC §10.3 item 4, suite | A run with `export` set to `false` can look clean | Fixed |
 | [E-08](#e-08) | SPEC §9.1.4 | `device` custody does not say who approves a grant | Moved |
-| [E-09](#e-09) | SPEC §2.2, §2.5 | A client with only the endpoint URL cannot find the context document on a host with many contexts | Open |
+| [E-09](#e-09) | SPEC §2.2, §2.5 | A client with only the endpoint URL cannot find the context document on a host with many contexts | Moved |
 
 ## Items
 
@@ -170,4 +170,4 @@ context's address, or shows the kind and custody after connecting, from the
 document named in `discovery`. The
 [client guide](connect-a-client.md) says the same.
 
-State: Open.
+State: Moved to [#106](https://github.com/pcp-protocol/pcp/pull/106), which has the protected resource metadata name the context document.
