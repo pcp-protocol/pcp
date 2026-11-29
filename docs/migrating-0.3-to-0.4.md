@@ -93,9 +93,10 @@ Some of the proposed changes build on others, and are merged in that order:
 ## Not yet covered
 
 - The wire version: when a server says `"pcp_version": "0.4"` in
-  discovery, and what a v0.3 client that checks the value should do. This
-  page does not settle it, and it needs its own proposal before a release
-  candidate.
+  discovery, and what a v0.3 client that checks the value should do.
+  Proposed in [#110](https://github.com/pcp-protocol/pcp/pull/110): a
+  server emits `"0.4"` only when it meets all of v0.4, and a client does
+  not refuse a later version.
 - The requirement ids for the new rules. They come with the connections
   requirement family
   ([#41](https://github.com/pcp-protocol/pcp/issues/41)) and the v0.4
