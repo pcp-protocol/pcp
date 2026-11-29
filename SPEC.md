@@ -365,14 +365,29 @@ what each side does with a value it does not know.
    negotiation (§3.1) is about the MCP revision only. Stored documents keep
    the `pcp_version` they were written with; a server accepts the versions
    its schemas list (§4.1) and writes the version it implements.
-5. **What a release promises.** Before v1.0, a later v0.x MAY change what
-   an earlier one says (see the note at the top). Every release ships
-   migration notes that say, for each change, who has to act: servers,
-   clients, exporters or importers. A release SHOULD leave a client of the
-   previous version working against a server of the new one. Where a change
-   cannot, its migration note says so in its first sentence, and the
-   release notes list those changes first.
-6. **Archives** follow §8.6: an importer checks `pcp_version` and
+5. **Existing results only grow.** Before v1.0, a later v0.x MAY add
+   members to the result of a tool an earlier version defines, and MAY add
+   tools, fields, scopes and error codes. It MUST NOT change the result of
+   an existing call into a shape a client of the previous version cannot
+   read. Where a later version needs such a shape (a page without a path or
+   a body, for example), the server returns it only to a client that asks
+   for it with an argument of the call, and a client that does not ask gets
+   what the previous version defines. The argument is in the tool's input
+   schema, so a client that knows nothing of PCP versions can still use it.
+6. **What a release promises.** Before v1.0, a later v0.x MAY change what
+   an earlier one requires of servers, exporters and importers (see the
+   note at the top). It MUST leave a client of the previous version working
+   against a server of the new one: every call that client can make is
+   answered as items 3 and 5 allow. The one exception is a change that
+   closes a security hole, where keeping the earlier behavior would keep
+   the hole; the release notes list such changes first. Every release
+   ships migration notes that say, for each change, who has to act:
+   servers, clients, exporters or importers.
+7. **Naming a version in a request.** This version defines no way for a
+   request to name a PCP version. A later version MAY add one, carried in
+   the request's MCP metadata, if a release ever has to change what an
+   existing call means.
+8. **Archives** follow §8.6: an importer checks `pcp_version` and
    `manifest_version` before it writes anything.
 
 ## 3. Transport and authorization
