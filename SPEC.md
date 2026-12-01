@@ -1058,9 +1058,10 @@ Behavior beyond the schemas:
 - **`erase_request`** erases by subject or by page (§8.9.4). It defaults
   to a dry run.
 - **Sealed pages** (§9.1.10): `memory_read` by `id`, `memory_list` and
-  `memory_changes` return them as such; `memory_write` and
-  `memory_propose` store them without reading them; `memory_search` and
-  `context_brief` leave them out and say so.
+  `memory_changes` return them as such to a client that sets
+  `include_sealed`, and leave them out for a client that does not;
+  `memory_write` and `memory_propose` store them without reading them;
+  `memory_search` and `context_brief` leave them out and say so.
 
 ### 6.3 Errors
 
@@ -2183,13 +2184,26 @@ sealed page instead.
    before it seals it, and keeps paths unique within the sealed
    partition. A reader that finds two sealed pages with one path keeps both and
    tells the person.
-4. **Reading.** `memory_read` and `memory_list` return sealed pages as
-   such. `memory_read` returns the readable frontmatter and `sealed`, and
-   no `path` or `body`. In `memory_list`, a sealed page's summary has its
-   `id`, its readable keys and `sealed` without `ciphertext`, and no
-   `path` or `title`. Partition access, sensitivity, review, lifecycle and
-   `expires` (§5.3, §5.4, §5.5, §8.10) apply as to any page: they need
-   only metadata.
+4. **Reading.** A client asks for sealed pages: `memory_read`,
+   `memory_list` and `memory_changes` take `include_sealed` (default
+   `false`). A sealed page has no path and no body, and a client that
+   does not know sealed pages cannot read such a result, so a server
+   returns one only to a client that sets the argument.
+   - With `include_sealed`, `memory_read` returns the readable
+     frontmatter and `sealed`, and no `path` or `body`. In `memory_list`,
+     a sealed page's summary has its `id`, its readable keys and `sealed`
+     without `ciphertext`, and no `path` or `title`.
+   - Without it, `memory_list` leaves sealed pages out and returns
+     `sealed_omitted`: the number of sealed pages that its other filters
+     would have let through. `memory_read` by the `id` of a sealed page
+     returns `locked` (§6.3), as for a part whose keys are not available
+     (§9.1.5 item 2). A client that meets either SHOULD tell the person
+     that some pages are sealed.
+
+   A server that holds no sealed pages ignores the argument. Partition
+   access, sensitivity, review, lifecycle and `expires` (§5.3, §5.4,
+   §5.5, §8.10) apply as to any page, with or without the argument: they
+   need only metadata.
 5. **Writing.** `memory_write` accepts a sealed page in place of a path, a
    body and content keys: an `id` to replace a page, or none to create one,
    the readable keys a client may set (§5.2.3), and `sealed`. The server
@@ -2212,8 +2226,10 @@ sealed page instead.
    names, in `omitted`, each partition whose sealed pages it left out, as
    `sealed:<partition>`, as it does for a locked part (§9.1.5 item 2). A
    device that holds the key searches its own copy.
-7. **Change feed.** The change feed (§5.8) serves sealed pages unchanged,
-   with the summary of item 4.
+7. **Change feed.** With `include_sealed`, the change feed (§5.8) serves
+   sealed pages unchanged, with the summary of item 4. Without it, the
+   feed leaves their changes out and returns `sealed_omitted`: the number
+   of changes it left out of this result.
 8. **Where a sealed page can be read.** A partition's `encryption` (§2.4,
    §9.1.9) MAY carry `read_at`: the URL of a PCP context document (§2)
    whose runtime holds the partition's key and serves its pages to the
