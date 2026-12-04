@@ -1,0 +1,23 @@
+{
+  "principal": "human:ines",
+  "device_id": "aV1VUTZx8T7hT9WqKl4mB2fC0sE3rD5gH6jK7lM8nOp",
+  "keys": {
+    "keys": [
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+        "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+        "use": "enc"
+      },
+      {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+        "y": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+        "use": "sig"
+      }
+    ]
+  },
+  "vouch": "eyJhbGciOiJFUzI1NiIsImtpZCI6IkFCQyJ9.eyJrZXlfaWQiOiJway1pbmVzIn0.c2lnbmF0dXJlLWJ5dGVz"
+}

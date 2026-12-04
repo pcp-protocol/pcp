@@ -1,0 +1,10 @@
+{
+  "id": "notion",
+  "type": "notion",
+  "label": "Notion (lab)",
+  "enabled": true,
+  "settings": {
+    "workspace_name": "Example Lab"
+  },
+  "credentials_included": false
+}

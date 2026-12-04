@@ -1,0 +1,102 @@
+{
+  "pcp_version": "0.4",
+  "kind": "team",
+  "controller": "org:example-lab",
+  "features": [
+    "partitions",
+    "review",
+    "changes"
+  ],
+  "principals": [
+    {
+      "id": "org:example-lab",
+      "display_name": "Example Lab",
+      "status": "active"
+    },
+    {
+      "id": "human:ines",
+      "display_name": "Ines",
+      "roles": [
+        "admin"
+      ],
+      "status": "active"
+    },
+    {
+      "id": "human:tomas",
+      "display_name": "Tomas",
+      "status": "active"
+    },
+    {
+      "id": "service:sync",
+      "display_name": "Connection sync",
+      "status": "active"
+    }
+  ],
+  "partitions": [
+    {
+      "name": "default",
+      "access": [
+        {
+          "principal": "human:ines",
+          "rights": [
+            "read",
+            "propose",
+            "write",
+            "review"
+          ]
+        },
+        {
+          "principal": "human:tomas",
+          "rights": [
+            "read",
+            "propose"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "research",
+      "description": "Papers and notes from the shared Notion workspace.",
+      "access": [
+        {
+          "principal": "human:ines",
+          "rights": [
+            "read",
+            "write",
+            "review"
+          ]
+        },
+        {
+          "principal": "service:sync",
+          "rights": [
+            "read",
+            "write"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ines-private",
+      "description": "Ines's own notes, sealed from the host.",
+      "encryption": {
+        "key_custody": "device",
+        "readable_by": [
+          "principals"
+        ],
+        "e2e": true,
+        "sealed_schemes": [
+          "age"
+        ]
+      },
+      "access": [
+        {
+          "principal": "human:ines",
+          "rights": [
+            "read",
+            "write"
+          ]
+        }
+      ]
+    }
+  ]
+}

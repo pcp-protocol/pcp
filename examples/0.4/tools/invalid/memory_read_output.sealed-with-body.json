@@ -1,0 +1,12 @@
+{
+  "frontmatter": {
+    "id": "pg-901",
+    "updated": "2026-11-29T21:00:00Z"
+  },
+  "sealed": {
+    "scheme": "jwe",
+    "key_id": "pk-ines-2026-11",
+    "ciphertext": "eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoicGstaW5lcy0yMDI2LTExIiwiY3R5IjoicGNwLXBhZ2UranNvbiJ9..q1w2e3r4t5y6u7i8.Zm9vYmFyYmF6cXV4.dGFnLXRhZy10YWctdGFn"
+  },
+  "body": "plaintext"
+}

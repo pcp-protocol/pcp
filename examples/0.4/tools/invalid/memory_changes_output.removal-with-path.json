@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "id": "pg-40",
+      "partition": "default",
+      "path": "people/old-landlord",
+      "changed_at": "2026-11-30T10:00:00Z",
+      "reason": "deleted"
+    }
+  ],
+  "next_cursor": "c2VxPTQxMjI",
+  "has_more": false
+}

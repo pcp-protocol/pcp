@@ -1,0 +1,414 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcp-protocol.github.io/pcp/schemas/0.4/discovery.schema.json",
+  "title": "PCP discovery document",
+  "description": "The JSON served at /.well-known/pcp.json (SPEC §2). A context document describes one context, carries its MCP endpoint and points at its OAuth protected resource metadata (SPEC §2.5, §3.2). A root document describes a multi-context host and carries a context URL template instead.",
+  "type": "object",
+  "required": [
+    "pcp_version"
+  ],
+  "properties": {
+    "pcp_version": {
+      "type": "string",
+      "description": "The PCP version whose requirements the server meets in full (SPEC §2.6 item 1). A v0.4 server emits \"0.4\". Clients decide what a context offers from the other fields, never from this value alone (SPEC §2.6 item 2).",
+      "const": "0.4"
+    },
+    "multi_context": {
+      "type": "boolean",
+      "description": "true in the root document of a multi-context host (SPEC §2.2). Absent or false in a context document."
+    },
+    "context_url_template": {
+      "type": "string",
+      "description": "Root documents only. An RFC 6570 level 1 URI Template with exactly one variable, {context}, that expands to a context's base URL. The context document is at <base>/.well-known/pcp.json.",
+      "pattern": "^https?://[^{}]*\\{context\\}[^{}]*$"
+    },
+    "kind": {
+      "description": "Context documents only. What the context is (SPEC §1.2).",
+      "enum": [
+        "personal",
+        "work",
+        "team"
+      ]
+    },
+    "controller_type": {
+      "description": "Context documents only. The type of the context's controller (SPEC §1.2, §9.2): human or org. REQUIRED for kind work; MUST be human for kind personal.",
+      "enum": [
+        "human",
+        "org"
+      ]
+    },
+    "mcp_endpoint": {
+      "type": "string",
+      "format": "uri",
+      "description": "Context documents only. The context's MCP Streamable HTTP endpoint. It is also the context's OAuth resource identifier: the resource of its protected resource metadata, character for character (SPEC §3.2)."
+    },
+    "resource_metadata": {
+      "type": "string",
+      "format": "uri",
+      "description": "Context documents only. URL of the context's OAuth 2.0 Protected Resource Metadata (RFC 9728), normally the path-suffixed well-known URL of mcp_endpoint. The same URL appears in every WWW-Authenticate challenge of the endpoint (SPEC §3.2).",
+      "pattern": "^https?://"
+    },
+    "alternate_endpoints": {
+      "type": "array",
+      "description": "Context documents only. Other URLs at which the same context's MCP endpoint is served, each with its own context document and protected resource metadata (SPEC §9.8).",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://"
+      }
+    },
+    "authorization_server": {
+      "type": "string",
+      "format": "uri",
+      "description": "Deprecated. A hint kept from v0.2: if present it MUST equal the first entry of authorization_servers in the context's protected resource metadata. Clients discover the authorization server from that metadata (SPEC §2.3, §3.2), never from this field.",
+      "deprecated": true
+    },
+    "server_card": {
+      "type": "string",
+      "format": "uri",
+      "description": "URL of the MCP server card for this context's endpoint, when the server publishes one."
+    },
+    "profile": {
+      "description": "Which profile document the context has (SPEC §4). Defaults: \"core\" for personal and work contexts, \"team\" for team contexts.",
+      "enum": [
+        "core",
+        "team",
+        "none"
+      ]
+    },
+    "profile_extensions": {
+      "type": "array",
+      "description": "Profile extension namespaces present in this context (SPEC §4.5). Absent from a personal context document, and SHOULD be absent from a work one (SPEC §2.3).",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$"
+      }
+    },
+    "connections": {
+      "type": "array",
+      "description": "Connection ids available in this context (SPEC §6.4). Absent from a personal context document, and SHOULD be absent from a work one (SPEC §2.3).",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/connection_id"
+      }
+    },
+    "connection_types": {
+      "type": "array",
+      "description": "Types of connection the host offers to every context it serves (SPEC §2.3, §6.4). The same list in the root document and in every context document of the host. Never what one context has.",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/connection_id"
+      }
+    },
+    "connection_data": {
+      "description": "Context documents only. live: the host keeps nothing it fetched from any connection after the request that fetched it. kept: it keeps something. States the widest case over the context's connections. Absent means not stated (SPEC §2.3, §6.7, §9.1.1).",
+      "enum": [
+        "live",
+        "kept"
+      ]
+    },
+    "extensions": {
+      "type": "array",
+      "description": "Tool extensions the server implements, by reverse-DNS id (SPEC §6.5).",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "features": {
+      "type": "array",
+      "description": "Optional parts of the model this context uses (SPEC §1.4).",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "partitions",
+          "review",
+          "delegation",
+          "changes"
+        ]
+      }
+    },
+    "conformance": {
+      "type": "array",
+      "description": "Conformance profiles the server claims for this context (SPEC §10). A claim is a statement the conformance suite can check, not a description.",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "personal",
+          "team"
+        ]
+      }
+    },
+    "export": {
+      "type": "boolean",
+      "description": "true is a claim that the server meets SPEC §8 for this context: a full export and an import of its own format. Servers MUST NOT emit true otherwise."
+    },
+    "encryption": {
+      "$ref": "#/$defs/encryption"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "multi_context": {
+            "const": true
+          }
+        },
+        "required": [
+          "multi_context"
+        ]
+      },
+      "then": {
+        "required": [
+          "context_url_template"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "mcp_endpoint"
+              ]
+            },
+            {
+              "required": [
+                "kind"
+              ]
+            },
+            {
+              "required": [
+                "resource_metadata"
+              ]
+            },
+            {
+              "required": [
+                "controller_type"
+              ]
+            },
+            {
+              "required": [
+                "alternate_endpoints"
+              ]
+            },
+            {
+              "required": [
+                "connection_data"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "kind",
+          "mcp_endpoint",
+          "resource_metadata",
+          "encryption"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "work"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "controller_type"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "personal"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "controller_type": {
+            "const": "human"
+          }
+        },
+        "not": {
+          "description": "What a personal context has linked is personal data (SPEC §2.3).",
+          "anyOf": [
+            {
+              "required": [
+                "connections"
+              ]
+            },
+            {
+              "required": [
+                "profile_extensions"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "connection_id": {
+      "type": "string",
+      "description": "A connection id or type, in the connection id grammar (SPEC §6.1 item 2).",
+      "pattern": "^[a-z][a-z0-9]{0,15}$"
+    },
+    "encryption": {
+      "description": "Who holds the keys and who can read plaintext (SPEC §2.4). Indexes, embeddings, caches, data kept from connections and other derived data count as content and are covered by the same declaration. In a context with partitions of their own custody it states the widest case (SPEC §9.1.9 item 2).",
+      "$ref": "#/$defs/encryption_fields",
+      "unevaluatedProperties": false
+    },
+    "partition_encryption": {
+      "description": "A partition's own declaration (SPEC §2.4, §9.1.9), returned to authenticated callers by partition_list and context_brief and kept in context.json. Same fields and rules as the context's, with partition for context. Public discovery never carries it.",
+      "$ref": "#/$defs/encryption_fields",
+      "properties": {
+        "sealed_schemes": {
+          "type": "array",
+          "description": "Sealed page schemes the partition accepts (SPEC §9.1.10 item 2). Always includes jwe. Absent means [\"jwe\"]. (proposed in #96, draft)",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "memory.page.schema.json#/$defs/sealed_scheme"
+          },
+          "contains": {
+            "const": "jwe"
+          }
+        },
+        "read_at": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "URL of a PCP context document whose runtime holds the partition's key and serves its pages, so a client that meets sealed pages can tell the person where to read them. Returned only to callers that can access the partition (SPEC §9.1.10 item 8). (proposed in #96, draft)"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "encryption_fields": {
+      "type": "object",
+      "description": "The fields and consistency rules shared by the context's and a partition's encryption declaration (SPEC §2.4).",
+      "required": [
+        "key_custody",
+        "readable_by"
+      ],
+      "properties": {
+        "key_custody": {
+          "description": "host: the host holds keys that decrypt the context without any principal's involvement. user: keys are wrapped by secrets only principals, and clients they authorized, hold; the host decrypts only while serving a request a principal authorized, and keeps neither keys nor plaintext afterwards (SPEC §9.1.3). device: plaintext and keys exist only on principals' devices; the host stores ciphertext (SPEC §9.1.4).",
+          "enum": [
+            "host",
+            "user",
+            "device"
+          ]
+        },
+        "readable_by": {
+          "type": "array",
+          "description": "Every party that can obtain plaintext. principals: authorized principals through their clients (always listed). host_in_request: the host, only while serving an authorized request. host: the host, at any time. escrow: a third party holding a recovery share.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "principals",
+              "host_in_request",
+              "host",
+              "escrow"
+            ]
+          },
+          "contains": {
+            "const": "principals"
+          }
+        },
+        "e2e": {
+          "type": "boolean",
+          "description": "End-to-end encrypted. MAY be true only when key_custody is device. Defaults to false."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "key_custody": {
+                "const": "host"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "readable_by": {
+                "contains": {
+                  "const": "host"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "key_custody": {
+                "const": "user"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "readable_by": {
+                "contains": {
+                  "const": "host_in_request"
+                },
+                "not": {
+                  "contains": {
+                    "const": "host"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "key_custody": {
+                "const": "device"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "readable_by": {
+                "not": {
+                  "contains": {
+                    "enum": [
+                      "host",
+                      "host_in_request"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "e2e": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

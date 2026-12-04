@@ -1,0 +1,29 @@
+{
+  "pcp_version": "0.4",
+  "kind": "personal",
+  "controller_type": "human",
+  "mcp_endpoint": "https://host.example/pcp/dana/mcp",
+  "resource_metadata": "https://host.example/.well-known/oauth-protected-resource/pcp/dana/mcp",
+  "profile": "core",
+  "connection_types": [
+    "notion",
+    "imap",
+    "gcal"
+  ],
+  "connection_data": "kept",
+  "features": [
+    "changes"
+  ],
+  "conformance": [
+    "personal"
+  ],
+  "export": true,
+  "encryption": {
+    "key_custody": "user",
+    "readable_by": [
+      "principals",
+      "host_in_request"
+    ],
+    "e2e": false
+  }
+}

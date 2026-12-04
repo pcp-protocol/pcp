@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "id": "pg-41",
+      "partition": "default",
+      "changed_at": "2026-12-01T10:00:00Z",
+      "reason": "erased"
+    }
+  ],
+  "next_cursor": "c2VxPTQxMzA",
+  "has_more": true,
+  "sealed_omitted": 2
+}

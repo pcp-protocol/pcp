@@ -1,0 +1,17 @@
+{
+  "partitions": [
+    {
+      "name": "ines-private",
+      "access": [
+        "read"
+      ],
+      "encryption": {
+        "key_custody": "device",
+        "readable_by": [
+          "principals"
+        ],
+        "read_at": "http://ines.example/.well-known/pcp.json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcp-protocol.github.io/pcp/schemas/0.4/resource.metadata.schema.json",
+  "title": "PCP protected resource metadata",
+  "description": "The OAuth 2.0 Protected Resource Metadata (RFC 9728) a server serves for each context (SPEC §3.2 item 1). Only the members PCP requires are described; the other RFC 9728 members are allowed. It never carries content or personal data (SPEC §2.3).",
+  "type": "object",
+  "required": [
+    "resource",
+    "authorization_servers",
+    "scopes_supported",
+    "bearer_methods_supported",
+    "pcp_context"
+  ],
+  "properties": {
+    "resource": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "The context's mcp_endpoint, character for character (SPEC §3.2 item 1)."
+    },
+    "authorization_servers": {
+      "type": "array",
+      "description": "Exactly one issuer URL: the authorization server that issues tokens for this context.",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://"
+      }
+    },
+    "scopes_supported": {
+      "type": "array",
+      "description": "The context's default grant (SPEC §7.2), as PCP scope strings. Never offline_access.",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "not": {
+        "contains": {
+          "const": "offline_access"
+        }
+      }
+    },
+    "bearer_methods_supported": {
+      "const": [
+        "header"
+      ]
+    },
+    "resource_name": {
+      "type": "string"
+    },
+    "pcp_context": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "URL of the context's context document, on the same origin as resource. How a client given only the MCP endpoint URL finds the context document before it has a token (SPEC §2.5, §3.2 item 1)."
+    }
+  }
+}
