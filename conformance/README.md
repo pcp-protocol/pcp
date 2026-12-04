@@ -1,8 +1,9 @@
-# PCP v0.3 conformance suite
+# PCP conformance suite
 
 Black-box checks of a PCP server against
 [`docs/conformance.md`](../docs/conformance.md), which lists every
-requirement of SPEC v0.3 with a stable id. Each result names the id it
+requirement of SPEC v0.3 with a stable id, and the v0.4 requirements as
+they are drafted, tagged `v0.4`. Each result names the id it
 checks, so a report reads as "AUTH-25 pass, SEC-10 fail" against the
 document.
 
@@ -59,6 +60,8 @@ that need more say so and are skipped. Widen it with:
 | `--delegated-token T` | An agent token acting for a human, for the delegation checks. |
 | `--scan-path DIR` | The server's data directory. Under `user` custody the suite writes a canary and searches every file for it (KEY-05). |
 | `--revocation-wait S` | How long to wait for a revoked grant to stop working (default 300, the SPEC's bound). |
+| `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.3`. Requirements tagged `v0.4` in `docs/conformance.md` run only for `0.4`. v0.4 is still a draft: its requirements are proposals until it is released. |
+| `--connection ID` | A connection present and enabled in the context, for the CONN checks that need one. Without it they look for connection tools in `tools/list` and skip if there are none. |
 | `--only IDS` | Run only the checks that cite these ids. |
 | `--profile personal\|team` | The profile the run is for, written into the report. Without it the report uses the server's own claim when it names exactly one profile, else `unspecified`. |
 | `--json` | Print the report to standard output as JSON instead of the readable list. |
