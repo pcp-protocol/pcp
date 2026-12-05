@@ -1,0 +1,33 @@
+{
+  "pcp_version": "0.4",
+  "kind": "team",
+  "controller_type": "org",
+  "mcp_endpoint": "https://lab.example/pcp/mcp",
+  "resource_metadata": "https://lab.example/.well-known/oauth-protected-resource/pcp/mcp",
+  "profile": "team",
+  "connections": [
+    "notion",
+    "notion2"
+  ],
+  "connection_types": [
+    "notion",
+    "imap"
+  ],
+  "connection_data": "live",
+  "features": [
+    "partitions",
+    "review",
+    "changes"
+  ],
+  "conformance": [
+    "team"
+  ],
+  "encryption": {
+    "key_custody": "host",
+    "readable_by": [
+      "principals",
+      "host",
+      "escrow"
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "partitions": [
+    {
+      "name": "operations",
+      "label": "Operations",
+      "access": [
+        "read",
+        "write"
+      ],
+      "review_required": false
+    },
+    {
+      "name": "ines-private",
+      "access": [
+        "read",
+        "write"
+      ],
+      "review_required": false,
+      "encryption": {
+        "key_custody": "device",
+        "readable_by": [
+          "principals"
+        ],
+        "e2e": true,
+        "sealed_schemes": [
+          "jwe"
+        ],
+        "read_at": "https://ines.example/.well-known/pcp.json"
+      }
+    },
+    {
+      "name": "lab-notes",
+      "access": [
+        "read"
+      ],
+      "encryption": {
+        "key_custody": "user",
+        "readable_by": [
+          "principals",
+          "host_in_request",
+          "escrow"
+        ]
+      }
+    }
+  ]
+}

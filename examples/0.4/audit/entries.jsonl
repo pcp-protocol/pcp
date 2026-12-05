@@ -1,0 +1,7 @@
+{"id":"b-1","at":"2026-11-30T04:00:00Z","principal":"service:sync","channel":"system","action":"connection.sync","categories":["conn.notion2","memory"],"outcome":"ok","counts":{"written":4,"deleted":1}}
+{"id":"b-2","at":"2026-11-30T08:00:00Z","principal":"human:dana","channel":"management","action":"connection.data","categories":["conn.notion2"],"outcome":"ok"}
+{"id":"b-3","at":"2026-11-30T09:00:00Z","principal":"human:dana","channel":"import","action":"import.reference","categories":["review"],"outcome":"ok","counts":{"written":312}}
+{"id":"b-4","at":"2026-11-30T09:10:00Z","principal":"human:dana","channel":"management","action":"grant.narrow","categories":["grant"],"grant":"g-19","outcome":"ok","object_ids":["g-19"]}
+{"id":"b-5","at":"2026-11-30T09:20:00Z","principal":"human:dana","client":"claude-code","grant":"g-20","channel":"mcp","action":"notion2_search","categories":["conn.notion2"],"outcome":"action_required"}
+{"id":"b-6","at":"2026-11-30T09:30:00Z","principal":"human:dana","client":"dana-laptop","grant":"g-21","channel":"mcp","action":"memory_changes","categories":["memory"],"outcome":"cursor_expired"}
+{"id":"b-7","at":"2026-11-30T09:40:00Z","principal":"human:dana","client":"dana-phone","grant":"g-22","channel":"mcp","action":"device_register","categories":["key"],"outcome":"ok","object_ids":["aV1VUTZx8T7hT9WqKl4mB2fC0sE3rD5gH6jK7lM8nOp"]}
