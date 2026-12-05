@@ -174,7 +174,7 @@ Extensions:
 
 Conformance:
 
-- A requirement family for connections, suite 0.4, and migration notes from
+- A requirement family for connections, suite 0.4, and [migration notes](docs/migrating-0.3-to-0.4.md) from
   v0.3.
 
 **Done when:** every issue in the milestone is closed or moved with a
