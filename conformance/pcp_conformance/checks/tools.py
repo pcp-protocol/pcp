@@ -231,8 +231,8 @@ def mcp_mechanics(t, rec):
     caps = res.get("capabilities") or {}
     ext = (caps.get("extensions") or {}).get("io.github.pcp-protocol/pcp") or \
           (caps.get("experimental") or {}).get("io.github.pcp-protocol/pcp")
-    rec.expect("TOOL-16", isinstance(ext, dict) and ext.get("pcp_version") == "0.3",
-               "PCP is not declared as io.github.pcp-protocol/pcp with pcp_version 0.3")
+    rec.expect("TOOL-16", isinstance(ext, dict) and ext.get("pcp_version") == t.pcp_version,
+               f"PCP is not declared as io.github.pcp-protocol/pcp with pcp_version {t.pcp_version}")
     instructions = res.get("instructions") or ""
     kind = t.kind() or ""
     rec.expect("TOOL-17", bool(instructions) and kind in instructions.lower(),
