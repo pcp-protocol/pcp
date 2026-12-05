@@ -7,6 +7,7 @@ Draft 2020-12, then validates every example under examples/<version>/:
   discovery/*.json      against discovery.schema.json
   profile/core*.json    against profile.core.schema.json
   profile/team*.json    against profile.team.schema.json
+  profile/pcp.<ns>*.json  against pcp.<ns>.schema.json
   memory/*.md           frontmatter against memory.page.schema.json
   audit/*.jsonl         each line against audit.entry.schema.json
   tools/<tool>_<input|output>*.json  against tools.schema.json#/$defs/<tool>_<input|output>
@@ -101,6 +102,9 @@ def target(path):
     if kind == "discovery":
         return "discovery.schema.json", None
     if kind == "profile":
+        m = re.match(r"(pcp\.[a-z]+)(\.|$)", stem)
+        if m:
+            return f"{m.group(1)}.schema.json", None
         return ("profile.team.schema.json" if stem.startswith("team") else "profile.core.schema.json"), None
     if kind == "memory":
         return "memory.page.schema.json", None
