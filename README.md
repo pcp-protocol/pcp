@@ -56,6 +56,16 @@ GET /.well-known/pcp.json
 
 Any MCP client can then use the standard tools (`context_brief`, `profile_get`, `memory_search`, `memory_write` and more), limited to the scopes you granted. A coding assistant gets `memory:read`; it never sees `profile.health` unless you say so.
 
+## Isn't MCP enough?
+
+MCP is how an AI calls a tool. Any client can call any server's tools, and the model adapts to whatever schema it finds. PCP doesn't change that call. It covers what MCP leaves open:
+
+- **Moving.** Export a whole context from one server and import it into another, in an archive anyone can check (SPEC §8). MCP says nothing about the data at rest.
+- **Permissions.** The same scopes, partitions, sensitivity and review on every server (SPEC §5, §7), so you can give a third-party agent part of your memory and know exactly what it can read.
+- **Same meaning everywhere.** A memory page carries its type, review state and dates on every server, so an agent that knows PCP doesn't relearn each tool.
+
+MCP is the plug. PCP is what the data means, who can read it, and how it moves.
+
 ## Try it in two minutes
 
 Run the reference server and the full conformance suite against it, on your own machine:
@@ -181,7 +191,7 @@ See [`CONTRIBUTING.md`](https://github.com/pcp-protocol/pcp/blob/main/CONTRIBUTI
 | [`scripts/validate_schemas.py`](https://github.com/pcp-protocol/pcp/blob/main/scripts/validate_schemas.py) | Checks every schema, example and example archive (`pip install jsonschema pyyaml`) |
 | [`conformance/`](https://github.com/pcp-protocol/pcp/tree/main/conformance) | The conformance suite, its reference server, and the archive checker |
 | [`extensions/`](https://github.com/pcp-protocol/pcp/tree/main/extensions) | Extension namespace registry and authoring guide |
-| [`docs/`](https://github.com/pcp-protocol/pcp/tree/main/docs) | The conformance requirements, and informative guides: interop with other memory formats, management API, networking, profile bootstrap, style profiles |
+| [`docs/`](https://github.com/pcp-protocol/pcp/tree/main/docs) | The conformance requirements, the [errata](docs/errata.md), and informative guides: [connecting a client](docs/connect-a-client.md), interop with other memory formats, management API, networking, profile bootstrap, style profiles |
 | [`SECURITY.md`](SECURITY.md) | Threat model and best practices for self-hosters and hosts |
 | [`CONTRIBUTING.md`](https://github.com/pcp-protocol/pcp/blob/main/CONTRIBUTING.md) | How to help |
 | [`GOVERNANCE.md`](GOVERNANCE.md) | How spec changes are proposed and decided |

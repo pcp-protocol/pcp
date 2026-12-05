@@ -207,8 +207,6 @@ GET /.well-known/pcp.json
   "controller_type": "human",
   "mcp_endpoint": "https://ctx.example.com/mcp",
   "resource_metadata": "https://ctx.example.com/.well-known/oauth-protected-resource/mcp",
-  "profile_extensions": ["pcp.health"],
-  "connections": ["notes"],
   "conformance": ["personal"],
   "export": true,
   "encryption": {
@@ -263,15 +261,17 @@ Clients MUST ignore fields they do not understand.
 | `encryption` | REQUIRED | absent | Key custody and who can read plaintext (§2.4, §9.1) |
 | `multi_context` | absent | REQUIRED, `true` | Marks a root document |
 | `context_url_template` | absent | REQUIRED | URI Template for context base URLs (§2.2) |
+| `connection_types` | OPTIONAL | OPTIONAL | Types of connection the host offers to every context it serves (§6.4), each matching the connection id grammar of §6.1 item 2, the same list in every document of the host. Never what one context has |
 | `authorization_server` | OPTIONAL, deprecated | OPTIONAL, deprecated | Kept from v0.2 as a hint. If present it MUST equal the entry of `authorization_servers` in the context's protected resource metadata. Clients MUST discover the authorization server from that metadata (§3.2), never from this field |
 | `server_card` | OPTIONAL | OPTIONAL | URL of the MCP server card for the endpoint |
 | `profile` | OPTIONAL | absent | `core`, `team` or `none` (§4). Default: `core` for personal and work, `team` for team |
-| `profile_extensions` | OPTIONAL | absent | Extension namespaces present (§4.5), so clients can request the right scopes |
-| `connections` | OPTIONAL | absent | Connection ids present (§6.4) |
+| `profile_extensions` | OPTIONAL, absent for `personal` | absent | Extension namespaces present (§4.5), so clients can request the right scopes |
+| `connections` | OPTIONAL, absent for `personal` | absent | Connection ids present (§6.4) |
 | `extensions` | OPTIONAL | absent | Tool extensions implemented, by reverse-DNS id (§6.5) |
 | `features` | OPTIONAL | absent | Optional features in use: `partitions`, `review`, `delegation` (§1.4) |
 | `conformance` | OPTIONAL | absent | Conformance profiles claimed: `personal`, `team` (§10) |
 | `export` | OPTIONAL | absent | `true` claims the four commitments of §8.1: full export, a checkable archive, restore and import of the server's own archives, and no host-held archive keys. A server MUST NOT emit `true` otherwise |
+| `connection_data` | OPTIONAL | absent | `live` or `kept`: whether the host keeps anything it fetched from a connection after the request that fetched it (§9.1.1). Absent means not stated |
 
 `sse_endpoint` is removed: the HTTP+SSE transport is deprecated in MCP.
 Servers SHOULD NOT emit it, and clients MUST ignore it (§3.1).
@@ -279,6 +279,27 @@ Servers SHOULD NOT emit it, and clients MUST ignore it (§3.1).
 Discovery documents are public. They MUST NOT contain content (§9.1.1),
 names, email addresses or any other personal data beyond what the context
 URL itself shows.
+
+**What a personal context has linked is personal data.** Which services a
+person connected (a mailbox, a health app, a bank) and which extension
+namespaces hold data about them (`pcp.health`) say something about that
+person, and context URLs can be guessed, more so on a multi-context host
+(§2.2). So:
+
+1. The context document of a `personal` context MUST NOT carry
+   `connections` or `profile_extensions`. A `work` context SHOULD NOT carry
+   them either. A `team` context MAY.
+2. `connection_types`, where present, lists what the host offers, not what
+   any context linked: it MUST be the same in the root document and in
+   every context document of the host, and MUST NOT change when a context
+   adds or removes a connection.
+3. A client does not need either list to connect (§2.5). It MAY request
+   `conn.<id>` and `profile.<ns>` scopes without knowing whether the context
+   has them; the server grants only what the context has and the person
+   approves (§3.6, §7.1). After authorization the client learns the
+   context's connections from `tools/list`. A server SHOULD list a
+   connection's tools there even to a token that cannot call them, so the
+   client can step up for their scopes (§3.5 items 4 and 5).
 
 ### 2.4 Encryption vocabulary
 
@@ -1062,6 +1083,7 @@ arguments that are not an object.
 | `rate_limited` | Too many calls |
 | `locked` | The context's keys are not available for this request right now (§9.1.5) |
 | `unsupported` | An optional feature or verb the server does not implement |
+| `action_required` | A connection cannot be used until the person acts on it in their host: its sign-in at the source expired or was revoked, or the connection is disabled (with `connection`) |
 | `internal` | Anything else |
 
 Reads of pages in partitions the caller cannot read, and of sensitive pages
@@ -1070,13 +1092,83 @@ without `memory.sensitive:read`, MUST produce `not_found`, never `forbidden`
 SHOULD answer with HTTP 403 `insufficient_scope` instead of `forbidden`
 (§3.5).
 
+**Connections that need the person.** When a connection tool (§6.4) cannot
+run until the person acts on the connection in their host, the server
+answers `action_required`, and its `structuredContent.error` carries
+`connection` with the connection's id. The error's text and structured
+content MUST NOT carry anything the source returned: no status text, no
+account names, no error bodies. The host shows the details to the person
+in its own interface; a client tells the person to reconnect that
+connection in their host. Where the client supports URL-mode elicitation,
+the server MAY first ask the person to reconnect that way (§3.4 item 3),
+and answers `action_required` when the person does not. A source that
+fails for reasons the person cannot fix (an outage, its own rate limit)
+gets `internal` or `rate_limited`, with the same rule on what the text
+carries. `action_required` is about one connection; `locked` is about the
+context's own keys (§9.1.5).
+
 ### 6.4 Connection tools
+
+A connection (§1) has an **id**, a **type** and a **label**. The id names
+its tools and scopes. The type says which kind of service it links to, for
+example `notion` or `imap`. The label tells a person which connection it
+is, for example "Notion (work)", when a context has two of one type.
+
+1. **Ids are stable.** A connection's id is chosen when the connection is
+   made and stays the same for the connection's life: a new label, a new
+   sign-in at the source, or a restore (item 4) does not change it. A
+   server MUST NOT give a new connection an id that any grant of the
+   context still names (§7.1).
+2. **Several of one type.** A context MAY have several connections of the
+   same type. RECOMMENDED ids: the type for the first connection of a type,
+   and the type followed by a number from 2 for the next ones (`notion`,
+   `notion2`), since ids cannot contain an underscore (§6.1 item 2). Types
+   SHOULD match the id grammar and leave room for that number.
+3. **People see types and labels, not ids.** The consent screen names each
+   `conn.<id>` scope by the connection's type and label (§3.6 item 4), and
+   the `title` of each connection tool names the connection's label, so a
+   person, and a client showing tool titles, can tell `notion_search` from
+   `notion2_search`.
+4. **Ids survive a move.** An export keeps each connection's id
+   (`connections/<id>.json`, §8.5 item 5), and a restore recreates each
+   connection under the same id, without credentials (§8.7.2 item 5). An
+   import into a context that already has a connection with that id MAY
+   give the imported one a new id, and reports the change.
+5. **Clients can read them without parsing titles.** A connection tool MAY
+   carry, in its `_meta`, a member `pcp.connection` whose value is an
+   object with the connection's `id`, `type` and `label`, for example
+   `{"id": "notion2", "type": "notion", "label": "Notion (work)"}`. Its
+   values are those of the connection the tool belongs to. A client that
+   finds the member can use it instead of reading the title; one that does
+   not falls back to the title.
 
 Connection tools are namespaced by connection id (`notes_search`,
 `email_search_threads`, `tasks_create`) and gated by `conn.<id>:read` and
 `conn.<id>:write`. Their annotations set `openWorldHint: true`. Connection
-tool schemas are out of scope for v0.3 (each connector documents its own),
-but the naming and scope-gating rules are normative.
+tool schemas are out of scope for v0.3 (each type of connection documents
+its own), but the naming and scope-gating rules are normative.
+
+**The host writes what the model reads.** A client's model reads tool
+titles, descriptions and server instructions as guidance, so text that a
+source controls must not reach it as such. A host often offers a source's
+tools by relaying them from the source's own MCP server. Whoever can change
+that tool list could then steer every client of the context.
+
+1. A host SHOULD offer connection tools under names, titles and
+   descriptions it wrote itself, and MUST NOT pass on a source's tool
+   titles, tool descriptions, parameter descriptions or server
+   instructions verbatim. Server instructions (§6.6 item 2) never include
+   text from a source.
+2. The annotations of a connection tool are the host's own statement of
+   what the tool does (`readOnlyHint`, `destructiveHint`), never copied
+   from the source.
+3. Results from a connection are connection data: in text content they are
+   framed as §9.6 item 1 says, with `kind="connection"`.
+4. A host SHOULD NOT offer a source's destructive tools (deletes, and
+   writes that cannot be undone at the source) unless the person turned
+   them on for that client. Where a host keeps that setting is up to the
+   host; [docs/management-api.md](docs/management-api.md) (informative)
+   sketches the connection and grant endpoints it could sit beside.
 
 ### 6.5 Extension tools and reserved slots
 
@@ -1149,10 +1241,32 @@ The only implications are these:
 | `memory:review` | Nothing on its own. Together with `memory:read` it allows resolving proposals the caller can read. |
 
 No `:write` scope implies the matching `:read`, so write-only clients (for
-example an ingestion connector) are possible. No scope implies `audit:read`,
+example an ingestion client) are possible. No scope implies `audit:read`,
 `export:read`, `erase:write`, `conn.*`, `ext.*` or extension namespaces. A server SHOULD NOT
 grant a qualifier scope (`memory.sensitive:*`, `memory:review`) without its
 base scope.
+
+**Scopes for connections that are not there.** A `conn.<id>` scope is
+grantable only for a connection `<id>` that is present and enabled in the
+context at consent time. A connection whose upstream sign-in has expired is
+still present; its tools fail until the person acts (§6.3).
+
+1. A server MUST NOT show on the consent screen (§3.6), or grant, a
+   `conn.<id>` scope that is not grantable: the context has no connection
+   `<id>`, the connection is disabled, or the host does not support it.
+2. A server SHOULD drop such a scope from the request and grant the rest,
+   with the token response's `scope` saying what was granted (RFC 6749
+   §5.1). It answers `invalid_scope` only when nothing grantable is left.
+   Whether a dropped scope named a connection the context does not have,
+   one that is disabled, or one the host does not support is not revealed
+   to the client. A server MAY record a dropped scope in the audit log
+   (§7.5); it need not.
+3. A connection linked or enabled after consent is reachable by a client
+   only through a new consent that names its scope (step-up, §3.5 item 5).
+   No existing grant and no refresh (§3.4 item 6) widens to cover it.
+4. When a connection is removed, the server removes its `conn.<id>` scopes
+   from every grant, so that a later connection given the same id (§6.4)
+   is never reachable under an old grant.
 
 Tokens carry PCP scope strings. A server whose clients cannot request
 granular scopes MAY grant a fixed set, but MUST state that set in the token's
@@ -1548,8 +1662,10 @@ existing one.
 4. **Audit and receipts.** The audit entries and erasure receipts are
    imported with their ids and times, and the server appends an entry for
    the restore (`channel: "import"`, `action: "import.restore"`).
-5. **Grants and connections** are not restored. Clients are granted again
-   and connections authorized again.
+5. **Grants and connection credentials** are not restored. Clients are
+   granted again. Each connection is recreated from `connections/` under
+   its archived id (§6.4 item 4), with its type, label and settings, and
+   cannot be used until the controller authorizes it again at its source.
 6. **All or nothing.** A restore that fails part way MUST leave the target
    empty.
 
@@ -1726,7 +1842,8 @@ on its management surface.
 #### 8.9.2 Order of operations
 
 1. **Collect** every target: pages, their revisions and history, derived
-   pages, extension records, and their index, embedding and cache entries.
+   pages, extension records, data kept from connections (§9.1.1), and their
+   index, embedding and cache entries.
    Also collect the stores the server does not delete from directly:
    backups, replicas, workers and queues.
 2. **Audit first.** Write the audit entry for the request synchronously
@@ -1851,6 +1968,26 @@ of any kind are content.
 
 Under `user` and `device` custody, `expires` stays readable so that
 retention (§8.10) runs without keys.
+
+**Data kept from connections.** Anything a host keeps from a connection
+after the request that fetched it is content: cached results, search
+indexes and embeddings of it, synced copies, and queued items. So:
+
+1. The context's `encryption` declaration covers it (§2.4). A host that
+   cannot keep such a copy under the context's custody does not keep one;
+   under `user` custody, for example, a background sync has no key outside
+   an authorized request (§9.1.3).
+2. Export treats it like the rest of the context: what the host stores as
+   pages or extension records is exported as such, and caches and indexes
+   are left out of archives like those of pages (§8.2 item 8).
+3. Erasure reaches it (§8.9.2 item 1). Erasure does not reach the source
+   itself, and the management surface SHOULD say so.
+4. A context document that says `connection_data: "live"` (§2.3) commits
+   the host to keeping nothing fetched from any of the context's
+   connections after the request that fetched it. A host that keeps
+   anything says `kept`, or leaves the field out. The field is declared
+   per context; a later contract for live and kept data may refine it,
+   including declaring it per connection.
 
 **Special categories.** Under every custody, extension namespaces of a
 special category (`pcp.health`, `pcp.residency`; §4.6 rule 4) MUST be
@@ -2390,7 +2527,9 @@ that context:
    throwaway context. A check the suite skips because the server needs a
    person to approve authorizations, or needs a capability the run did not
    have, counts as an `M` requirement: it passes in a run that has it (for
-   example with `--interactive`), or a person checks it;
+   example with `--interactive`), or a person checks it. A check skipped
+   because the context does not use the feature (for example partitions or
+   review) is a requirement that does not apply, and needs nothing further;
 2. every applicable `A` requirement passes on a full export of that context;
 3. the `M` and `R` requirements that apply have been checked; and
 4. discovery `export` is `true` (§8.1).

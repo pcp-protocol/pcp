@@ -45,12 +45,12 @@ def discovery_hides_connections(t, rec):
         rec.expect("CONN-01", not shown, f"the personal context document carries {', '.join(shown)}",
                    "neither connections nor profile_extensions")
     else:
-        rec.skip("CONN-01", f"the context is {kind!r}, not personal")
+        rec.na("CONN-01", f"the context is {kind!r}, not personal")
     if kind == "work":
         rec.expect("CONN-02", not shown, f"the work context document carries {', '.join(shown)}",
                    "neither connections nor profile_extensions")
     else:
-        rec.skip("CONN-02", f"the context is {kind!r}, not work")
+        rec.na("CONN-02", f"the context is {kind!r}, not work")
 
 
 @check("CONN-03")
@@ -68,7 +68,7 @@ def connection_types_same_everywhere(t, rec):
     docs = {k: v for k, v in docs.items() if v is not None}
     lists = {k: v.get("connection_types") for k, v in docs.items()}
     if all(v is None for v in lists.values()):
-        rec.skip("CONN-03", "no document carries connection_types")
+        rec.na("CONN-03", "no document carries connection_types")
         return
     if len(docs) < 2:
         raise Skip("one document only; give --other-endpoint, or run against a multi-context host")
@@ -140,9 +140,9 @@ def connection_tools(t, rec):
     else:
         rec.skip("CONN-04", "no connection found in tools/list; give --connection <id>")
     if not found:
-        rec.skip("CONN-11", "no connection tools")
+        rec.na("CONN-11", "no connection tools")
         if data is None or data in DATA_VALUES:
-            rec.skip("CONN-26", "no connection tools to compare with connection_data")
+            rec.na("CONN-26", "no connection tools to compare with connection_data")
         return
     title_problems, data_problems, kinds = [], [], set()
     for cid, tools in found.items():
