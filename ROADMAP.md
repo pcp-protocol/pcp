@@ -15,7 +15,7 @@ describes, and anyone can propose a change to this page (see
 | [v0.3](https://github.com/pcp-protocol/pcp/releases/tag/v0.3) | The first version independent implementations can build against | Released |
 | [v0.3.x](#v03x-prove-it) | Prove it: first conformance claims, first round trip between two implementations | In progress |
 | [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Proposals open for comment, help wanted |
-| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile | Open for proposals |
+| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile, licensed exports | Open for proposals |
 | [v0.6](#v06-between-contexts) | Between contexts: sharing, moving hosts without reconnecting, merging | Open for ideas |
 | [v1.0](#v10-stable) | Stable: a compatibility promise | Criteria drafted |
 
@@ -210,12 +210,23 @@ trust the host.
   requirements.
 - **Custody:** a value for runtimes in attested enclaves that the operator
   cannot read, and guidance on searchable encryption (SPEC §9.1, §11).
+- **Licensed exports.** A business that keeps its work context in PCP
+  could license a slice of it, such as decisions, provenance and the record
+  of which proposals people approved, rejected or edited, to someone who
+  trains or evaluates models. Exporting a slice works today. What is missing
+  is what makes it safe to build on: each person's consent recorded in the
+  archive, a declared redaction profile, license terms, withdrawal that
+  reaches the licensee, and a data card a broker can list. Off by default,
+  strictly opt-in, and it needs signed archives first
+  ([#114](https://github.com/pcp-protocol/pcp/issues/114)).
 - **An independent security review** of the specification and the threat
   model in [`SECURITY.md`](SECURITY.md). We are looking for reviewers, and
   for a sponsor if a paid review is the only way to get one.
 
 **Help wanted:** security engineers, OAuth people, anyone who operates
-enclaves, and client authors. This version needs the most outside eyes.
+enclaves, and client authors. This version needs the most outside eyes. For
+licensed exports: people who would sell or buy such data, and people who
+work in data protection.
 
 ## v0.6: Between contexts
 
