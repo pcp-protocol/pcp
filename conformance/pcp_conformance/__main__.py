@@ -229,6 +229,9 @@ def main(argv=None):
     r.add_argument("--pcp-version", choices=VERSIONS,
                    help="the PCP version to check (default: the one the context document announces, else 0.3)")
     r.add_argument("--connection", help="id of a connection present and enabled in the context (CONN checks)")
+    r.add_argument("--connection-hook", metavar="URL",
+                   help="a test hook that adds, removes and changes connections (CONN checks); the reference "
+                        "server offers one in --test-mode at /pcp/<context>/test/connections")
     r.add_argument("--only", help="comma-separated requirement ids or check names")
     r.add_argument("--insecure", action="store_true", help="do not verify TLS certificates")
     r.add_argument("--timeout", type=int, default=15)

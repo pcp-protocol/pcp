@@ -38,6 +38,7 @@ class Options:
         self.timeout = kw.get("timeout", 15)
         self.pcp_version = kw.get("pcp_version")
         self.connection = kw.get("connection")
+        self.connection_hook = kw.get("connection_hook")
 
 
 class Target:

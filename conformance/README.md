@@ -62,6 +62,7 @@ that need more say so and are skipped. Widen it with:
 | `--revocation-wait S` | How long to wait for a revoked grant to stop working (default 300, the SPEC's bound). |
 | `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.3`. Requirements tagged `v0.4` in `docs/conformance.md` run only for `0.4`. v0.4 is still a draft: its requirements are proposals until it is released. |
 | `--connection ID` | A connection present and enabled in the context, for the CONN checks that need one. Without it they look for connection tools in `tools/list` and skip if there are none. |
+| `--connection-hook URL` | A test hook that adds, removes and changes connections during the run, so the CONN checks that need a connection to come and go can run (CONN-07, 08, 09, 13, 17, 28). The reference server offers one in `--test-mode`; see [Connection hook](#connection-hook). |
 | `--only IDS` | Run only the checks that cite these ids. A check that cites several ids runs whole, so the report can list ids you did not name. |
 | `--profile personal\|team` | The profile the run is for, written into the report. Requirements that belong only to the other profile are marked not applicable. Without it the report uses the server's own claim when it names exactly one profile, else `unspecified`, and says that a claim needs a profile (SPEC §10.3). |
 | `--json` | Print the report to standard output as JSON instead of the readable list. |
@@ -113,11 +114,33 @@ In `--test-mode` it approves authorizations at once for the user named by
 conformance/run-reference.sh .venv/bin/python
 ```
 
-runs the self-check, the suite against all three contexts, and then the
-suite against four deliberately broken builds of the server
-(`--break sensitive-leak`, `audience`, `origin`, `framing`), each of which
+runs the self-check, the suite against all three contexts, the v0.4
+connection checks against the personal context with test connections from
+the [connection hook](#connection-hook), and then the suite against six
+deliberately broken builds of the server (`--break sensitive-leak`,
+`audience`, `origin`, `framing`, `conn-removal`, `conn-leak`), each of which
 must make the suite fail on the requirement it breaks. CI runs the same
 script.
+
+### Connection hook
+
+No context of the reference server has a connection when it starts. In
+`--test-mode` it offers a hook that adds and changes test connections, each
+a fake notes service with one tool, `<id>_search`:
+
+```
+POST /pcp/<context>/test/connections
+{"op": "add", "id": "tc1", "type": "notes", "label": "Notes (test)", "data": "live"}
+```
+
+The ops are `add`, `remove` (deletes kept pages unless `"delete_kept": false`),
+`expire` (the sign-in at the source expired), `restore`, `disable`, `enable`,
+`relabel` (with `label`), `sync` (a `kept` connection writes its pages) and
+`list`. Each answers with the context's connections, and `sync` with the pages
+it wrote. With `--connection-hook`, the CONN checks add their own connections
+under ids made for the run, and remove them when they finish. Another server
+can offer a hook with the same shape to run those checks; it is a test
+interface, not part of PCP.
 
 ## In CI
 
