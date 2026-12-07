@@ -27,6 +27,8 @@ class Requirement:
         self.section, self.profile, self.check = section.strip(), profile, check
         tags = [x.strip() for x in profile.split(",")]
         self.since = next((x[1:] for x in tags if re.fullmatch(r"v\d+\.\d+", x)), "0.3")
+        # The profile cell without its version tag: "P, v0.4" is "P".
+        self.base_profile = ", ".join(x for x in tags if not re.fullmatch(r"v\d+\.\d+", x))
 
     def applies(self, version):
         """True when the requirement is part of this PCP version."""

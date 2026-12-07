@@ -173,7 +173,7 @@ Rules:
 
 ### 1.4 Optional features and the team of one
 
-A context MAY use three optional features, declared in discovery `features`
+A context MAY use four optional features, declared in discovery `features`
 (§2.3):
 
 | Feature | What it adds | Section |
@@ -181,13 +181,14 @@ A context MAY use three optional features, declared in discovery `features`
 | `partitions` | More than one partition, with a per-principal access list | §5.3, §7.3 |
 | `review` | Writes that become proposals until a reviewer approves them | §5.4 |
 | `delegation` | Agents that act for a human, reading with the intersection of both | §7.4 |
+| `changes` | A change feed, `memory_changes`, for clients that keep their own copy of the pages | §5.8 |
 
 **A personal context is a team of one.** It has one human principal, who is
 the controller; one partition, `default`; and no review queue. Every rule in
 this specification has a defined meaning for that case: absent `partition`
 means `default`, absent `review` means approved, and every principal has
 `read`, `propose` and `write` on `default` within its token's scopes (§7.3). A server that serves only
-personal contexts implements none of the optional features and is still
+personal contexts needs none of the optional features and is still
 conforming.
 
 ## 2. Discovery
@@ -268,7 +269,7 @@ Clients MUST ignore fields they do not understand.
 | `profile_extensions` | OPTIONAL, absent for `personal` | absent | Extension namespaces present (§4.5), so clients can request the right scopes |
 | `connections` | OPTIONAL, absent for `personal` | absent | Connection ids present (§6.4) |
 | `extensions` | OPTIONAL | absent | Tool extensions implemented, by reverse-DNS id (§6.5) |
-| `features` | OPTIONAL | absent | Optional features in use: `partitions`, `review`, `delegation` (§1.4) |
+| `features` | OPTIONAL | absent | Optional features in use: `partitions`, `review`, `delegation`, `changes` (§1.4) |
 | `conformance` | OPTIONAL | absent | Conformance profiles claimed: `personal`, `team` (§10) |
 | `export` | OPTIONAL | absent | `true` claims the four commitments of §8.1: full export, a checkable archive, restore and import of the server's own archives, and no host-held archive keys. A server MUST NOT emit `true` otherwise |
 | `connection_data` | OPTIONAL | absent | `live` or `kept`: whether the host keeps anything it fetched from a connection after the request that fetched it (§9.1.1). Absent means not stated |
@@ -312,7 +313,7 @@ reviewer can check.
 |---|---|---|
 | `key_custody` | `host` | The host holds keys that decrypt the context without any principal taking part. This includes storage that is encrypted on disk with host-held keys. |
 | | `user` | The keys are wrapped by secrets only the context's principals, and clients they authorized, hold. The host can decrypt only while serving a request that a principal authorized, and keeps neither keys nor plaintext afterwards. |
-| | `device` | Plaintext and keys exist only on principals' devices. The host stores and serves ciphertext. |
+| | `device` | Plaintext and keys exist only on principals' devices, machines the principals control (§9.1.4 V1). The host stores and serves ciphertext. |
 | `readable_by` | array of `principals`, `host_in_request`, `host`, `escrow` | Every party that can obtain plaintext. `principals` (authorized principals through their clients) is always listed. `host_in_request`: the host, only while serving an authorized request. `host`: the host at any time. `escrow`: a third party holding a recovery share. |
 | `e2e` | boolean, default `false` | End-to-end encrypted. MAY be `true` only when `key_custody` is `device`. |
 
@@ -322,6 +323,15 @@ Consistency rules, enforced by the schema: `host` custody lists `host` in
 data derived from content **are content**: the declaration covers them, and
 a server whose derived data a wider set of parties can read MUST declare that
 wider set.
+
+**Per partition.** In a context with the `partitions` feature, a partition
+MAY have its own `encryption`, with the same fields and consistency rules
+(§9.1.9). A partition without one has the context's declaration. A
+partition's declaration MUST NOT name fewer parties than really can read
+its content and the data derived from it. The context's `encryption` states
+the widest case across its partitions, so it stays true for a client that
+ignores partitions. Discovery documents name no partitions (§2.3); a
+partition's declaration is returned by `partition_list` (§6.2).
 
 ### 2.5 Discovery and authorization metadata
 
@@ -550,6 +560,45 @@ supplied by the client itself and is not verified.
    that carries key material for user custody (§9.1.3) is a secret in the
    same way: the part the server needs to recognize the token is stored as
    a hash, and the key material is never stored.
+10. **Narrowing.** A grant can be narrowed without a new consent: its
+    scopes reduced to some of the ones it holds, or its partitions reduced
+    (below). A server SHOULD let the controller narrow any grant of the
+    context on the management surface (§7.5), and MAY let a principal
+    narrow its own grants. A narrowed grant:
+    - keeps its grant id. It is the same grant with less in it.
+    - is narrowed for every token issued under it, including access
+      tokens already issued, within 5 minutes, as for revocation (item 5).
+      The server checks each request against the grant as it stands, not
+      only against the token's `scope` string. A call that needs a removed
+      scope gets the §3.5 item 1 answer.
+    - stays narrowed through refresh: a refreshed token carries at most
+      the narrowed scopes (item 6). A removed scope or partition comes
+      back only through a new consent (§3.5 item 5).
+    - keeps the §7.1 implications: a scope that a kept scope implies
+      cannot be removed on its own (`memory:propose` while `memory:write`
+      stays), and removing a base scope removes the qualifiers that need
+      it (`memory:read` takes `memory.sensitive:read` and `memory:review`
+      with it), and the answer says so.
+    - keeps its wrapped key under `user` custody (§9.1.3): what it may
+      decrypt is limited by its scopes and partitions, as for any grant.
+
+    Narrowing never widens. A request that names a scope or partition the
+    grant does not hold, or that would leave the grant with no scope, is
+    rejected and changes nothing; ending a grant is revocation (item 5).
+    Each narrowing is audited (§7.5): `action: "grant.narrow"`,
+    `categories: ["grant"]`, the grant id in `object_ids` and `grant`.
+
+    **Partitions.** By default a grant reaches every partition its
+    principal's access list allows, now and later. In a context with the
+    `partitions` feature, a server MAY limit a grant to a list of
+    partitions. The effective right on a partition (§7.3) is then the
+    intersection of the token's scopes, the grant's partitions and the
+    access list, and `partition_list` (§6.2) returns only the grant's
+    partitions. Narrowing removes partitions from the list, or limits an
+    unlimited grant to some partitions. Adding a partition is widening.
+    This item sets the list on the management surface only; how a client
+    requests a partition list in OAuth (RFC 9396) is an open question
+    (§11).
 
 Sender-constrained tokens (DPoP) are deferred to v0.4.
 
@@ -718,11 +767,11 @@ its own JSON Schema, its own OAuth scope pair (`profile.<ns>:read` and
 | Namespace | Contents (summary) | Sensitivity | Schema |
 |---|---|---|---|
 | `pcp.health` | Conditions, medications, allergies, providers, insurance | Special category | [Draft](schemas/0.3/pcp.health.schema.json) |
-| `pcp.legal` | Legal matters, contracts of record, attorney contacts | High | Reserved |
-| `pcp.family` | Family structure, dependents, important dates, emergency contacts | High | Reserved |
-| `pcp.residency` | Citizenship(s), visas, residency status, tax residency | Special category | Reserved |
-| `pcp.finance` | Accounts (references, not credentials), obligations, advisors | High | Reserved |
-| `pcp.home` | Address(es), household, vehicles | Medium | Reserved |
+| `pcp.legal` | Legal matters, contracts of record, attorney contacts | High | [Draft](schemas/0.4/pcp.legal.schema.json) |
+| `pcp.family` | Family structure, dependents, important dates, emergency contacts | High | [Draft](schemas/0.4/pcp.family.schema.json) |
+| `pcp.residency` | Citizenship(s), visas, residency status, tax residency | Special category | [Draft](schemas/0.4/pcp.residency.schema.json) |
+| `pcp.finance` | Accounts (references, not credentials), obligations, advisors | High | [Draft](schemas/0.4/pcp.finance.schema.json) |
+| `pcp.home` | Address(es), household, services, vehicles | Medium | [Draft](schemas/0.4/pcp.home.schema.json) |
 
 Extension schemas are versioned independently and registered in
 [`extensions/`](extensions/). Third parties MAY define extensions under their
@@ -740,8 +789,10 @@ for this registry.
    encrypted with a separate key from the rest of the context.
 5. **Reserved namespaces stay empty until their schema is published.** A
    server MUST NOT store, accept or return data in a `pcp.*` namespace whose
-   schema is not published in this repository. In v0.3 only `pcp.health` has
-   one; the others get schemas in v0.4.
+   schema is not published in this repository. `pcp.health` has had one
+   since v0.3, and the other five namespaces of §4.5 have one since v0.4.
+   An update that does not validate against the schema is rejected (§4.3
+   item 2).
 
 ## 5. Memory
 
@@ -803,7 +854,8 @@ REQUIRED: `title`, `updated`.
 | `valid_from` / `valid_until` | RFC 3339 date or date-time | Valid time: when the fact is or was true. |
 | `recorded_at` | RFC 3339 UTC date-time | Transaction time: when the context first recorded the page. Server-stamped on creation, never changed afterwards. |
 | `expires` | RFC 3339 UTC date-time | Retention: after this instant the page MUST NOT be returned and SHOULD be deleted. Distinct from `valid_until`, which keeps the page as history. |
-| `partition` | partition name (default `default`) | Which partition holds the page (§5.3). |
+| `partition` | partition name (default `default`) | The page's owner partition (§5.3). |
+| `also_in` | array of partition names | Further partitions whose readers may read the page (§7.3). Never the owner partition. Absent or empty means none. |
 | `source` | object | Where the page came from: `origin`, `basis`, `principal`, `on_behalf_of`, `client`, `session`, `at` (below). |
 | `derived_from` | array of paths | Pages this one was distilled from or supersedes. |
 | `relations` | `[{ rel, target, confidence? }]` | Typed edges. `rel` is `supersedes`, `contradicts`, `refines` or `about`, or a namespaced relation `<prefix>:<name>` (for example `x-bm:pairs_with`) kept so imports stay lossless. Clients resolve conflicts with them; the server needs no graph engine. |
@@ -821,6 +873,7 @@ REQUIRED: `title`, `updated`.
 | `on_behalf_of` | principal id | Server-stamped. The human an agent acted for (§7.4). |
 | `client` | string | Server-stamped. The client that created the page (OAuth `client_id` or client name). |
 | `session` | string | Client-supplied conversation or run id. |
+| `connection` | connection id | The connection a kept page came from (§6.7). Set with `origin: connector`. |
 | `at` | RFC 3339 date or date-time | When the source event happened. |
 
 #### 5.2.2 Writing frontmatter
@@ -869,7 +922,10 @@ presented as current without its dates, but the server MUST NOT rewrite its
 ### 5.3 Partitions
 
 A **partition** is a named subset of a context's pages with its own access
-list. Every page is in exactly one partition. Names match
+list. Every page is in exactly one partition, its **owner partition**, named
+by `partition`. In a context with the `partitions` feature a page MAY also
+list **further partitions** in `also_in`: their readers may read the page,
+and nothing else about the page depends on them (§7.3). Names match
 `[a-z0-9][a-z0-9_-]{0,63}`. Every context has the partition `default`.
 
 1. Access to a partition is decided by the server's per-principal access
@@ -879,11 +935,15 @@ list. Every page is in exactly one partition. Names match
    private working memory. PCP needs no separate flag for it.
 3. Partitions and sensitivity are independent; both gates apply.
 4. Moving a page to another partition (changing `partition`) requires
-   `write` on both partitions.
+   `write` on both partitions. A further partition that becomes the owner
+   leaves `also_in`; the other further partitions stay.
 5. A principal MUST NOT learn the names or contents of partitions it cannot
    read, including through counts, errors or search ranking.
 6. `partition_list` (§6.2) returns the partitions the caller can access and
    its effective rights in each.
+7. A partition MAY have its own key custody (§2.4, §9.1.9), for example a
+   person's private partition sealed in a team context whose other
+   partitions the host can read.
 
 ### 5.4 Review state
 
@@ -921,8 +981,9 @@ Which partitions and principals need review is server policy.
 5. A server MAY resolve reviews only on its own management surface and not
    offer `review_resolve`. It MUST still keep the review fields.
 
-Imports into a context with the `review` feature land as `proposed`
-(§8.7.3 item 2).
+Imports into a context with the `review` feature land as `proposed`,
+unless the controller approves the whole import, as current pages or as
+reference pages (§8.7.3 item 2).
 
 ### 5.5 Retrieval requirements
 
@@ -933,7 +994,9 @@ request. Whatever the method, `memory_search`, `memory_list` and
 
 1. **Filter before ranking.** Apply the partition access list, sensitivity
    and review visibility before ranking, counting or building snippets, so
-   nothing the caller cannot read influences what it sees.
+   nothing the caller cannot read influences what it sees. A page the
+   caller can read through a further partition (§7.3) is one result, found
+   and counted once.
 2. **Honor lifecycle and validity.** `memory_search` and `context_brief`
    return `active` and `validated` pages and current or undated pages first,
    and return `stale` or expired-validity pages only when asked
@@ -974,6 +1037,55 @@ page is created under `style/` without `sensitivity`, the server MUST store it
 as `sensitive` and write `sensitivity: sensitive` into the stored
 frontmatter, so the default travels with the page (§8.2 item 2). A write
 that sets `sensitivity: normal` explicitly is honored.
+
+### 5.8 Change feed
+
+A client that keeps its own copy of a context, for example a device that
+searches pages locally, needs what changed since its last sync, including
+pages that went away. A server that declares the `changes` feature (§1.4)
+offers `memory_changes` (§6.2) for this.
+
+1. **Cursors.** A cursor is opaque. A call without a cursor starts from
+   the start. Every result carries `next_cursor`, which marks the position
+   after the last change returned, and `has_more`, which says whether more
+   changes are already waiting. A client stores `next_cursor` and passes it
+   on its next call. A cursor MUST NOT carry content (§9.1.1). It is valid
+   for the context and the grant it was issued under; a server MAY reject
+   a cursor from another context or grant with `invalid_input`.
+2. **Changes.** Each change is either a page or a removal, with
+   `changed_at`, the instant of the change. A page appears with the same
+   summary `memory_list` returns, and the client reads it with
+   `memory_read`. A page that changed several times since the cursor MAY
+   appear once, at its latest change. Changes are listed in the order the
+   server committed them, and following `next_cursor` MUST NOT skip one.
+3. **What is listed.** The feed applies §5.5 items 1 and 3 like the other
+   retrieval tools: a caller sees changes only to pages it can read, with
+   the token it holds now. It lists `stale` and `archived` pages with their
+   `lifecycle`, so a copy can hold them. It does not list proposed or
+   rejected revisions; a page appears when a change to it is approved.
+4. **Removals.** A removal carries the page's `id`, the last `partition`
+   the caller could read it in, `changed_at`, and a `reason`: `deleted`
+   (§8.10 item 3), `erased` (§8.9) or `expired` (§8.10 item 1). It never
+   carries the path, the title or anything else of the page: those are
+   content. A page that the caller could read and can no longer read,
+   because it moved to another partition, became sensitive, or the
+   caller's access or grant narrowed, also appears as a removal, with
+   reason `deleted`, so the feed does not show that it still exists
+   (§5.3 item 5). A server MUST NOT list a removal for a page the caller
+   could not read at some point after the position its cursor marks. A
+   call without a cursor MAY leave removals out.
+5. **Removals are metadata.** A removal holds only metadata (§9.1.1).
+   Keeping it does not keep the page, and erasure does not need to delete
+   it.
+6. **Retention.** A server keeps removals for a documented window,
+   RECOMMENDED 30 days. A cursor older than the window, or one the server
+   can no longer honor (for example after a restore, §8.7.2), gets
+   `cursor_expired` (§6.3). The client then calls without a cursor, and
+   drops from its copy every page that the new sync does not list.
+7. **Scope of the feed.** The feed covers pages only. Profile documents,
+   extension data and audit entries are not in it.
+
+An incremental export, when one is defined, uses the same cursor.
 
 ## 6. Tool surface
 
@@ -1021,6 +1133,7 @@ schema. `openWorldHint` is `false` for every standard tool.
 | `memory_search` | Search memory | `memory:read` | yes | no | yes | Always |
 | `memory_read` | Read memory page | `memory:read` | yes | no | yes | Always |
 | `memory_list` | List memory pages | `memory:read` | yes | no | yes | Always |
+| `memory_changes` | List memory changes | `memory:read` | yes | no | yes | The `changes` feature is used |
 | `memory_write` | Write memory page | `memory:write` (or `memory:propose`, §5.4) | no | yes (overwrites) | no (may create a revision per call) | Always |
 | `memory_propose` | Propose memory change | `memory:propose` | no | no | no | The `review` feature is used |
 | `review_list` | List pending reviews | `memory:read` | yes | no | yes | The `review` feature is used |
@@ -1042,6 +1155,10 @@ Behavior beyond the schemas:
   may see.
 - **`memory_list`** lists page summaries, filtered by path prefix,
   partition, `type`, lifecycle and review state. It replaces "read `_index`".
+- **`memory_changes`** lists what changed since a cursor: pages that
+  changed, and removals for pages the caller can no longer read (§5.8). It
+  accepts `cursor` and `limit`, and returns `changes`, `next_cursor` and
+  `has_more`.
 - **`memory_write`** creates or replaces a page (§5.2.2, §5.4). With
   `expected_updated` it fails with `conflict` unless the stored `updated`
   matches.
@@ -1050,6 +1167,9 @@ Behavior beyond the schemas:
   MUST NOT fail because the token lacks one of the scopes; it returns the
   parts the token covers and names the rest in `omitted`. In a team context
   it MAY include the caller's partitions.
+- **`partition_list`** returns, for each partition, its own `encryption`
+  (§2.4) when it has one, so a client can tell a sealed partition (§9.1.9)
+  from the rest. Partitions that `context_brief` includes carry it too.
 - **`audit_list`** returns audit entries (§7.5) the caller may see: by
   default the controller sees all entries and other principals see their
   own.
@@ -1079,6 +1199,7 @@ arguments that are not an object.
 | `not_found` | The object does not exist, **or the caller may not know it exists** |
 | `forbidden` | The caller may see the object but lacks the right (with `required_scopes` when a scope is missing) |
 | `conflict` | `expected_updated` does not match, a case-only path collision (§5.1), or the path is taken by a page the caller cannot read (§5.2.2) |
+| `cursor_expired` | A `memory_changes` cursor is older than the server keeps removals for, or no longer valid (§5.8 item 6). The client syncs again from the start |
 | `too_large` | Input or result exceeds a server limit |
 | `rate_limited` | Too many calls |
 | `locked` | The context's keys are not available for this request right now (§9.1.5) |
@@ -1211,6 +1332,71 @@ MUST still respect partitions, sensitivity and the audit rules.
    (RECOMMENDED at most 60 seconds for `tools/list`).
 4. **Tool lists** follow §3.5 item 4.
 
+### 6.7 Live and kept connection data
+
+Each connection (§6.4) has a **data mode**, which says what the host
+stores of what the connection brings in:
+
+- `live`: the host fetches from the source during a request and keeps
+  nothing it fetched after that request.
+- `kept`: the host keeps data from the source after the request that
+  fetched it: synced copies, pushed items, caches or indexes.
+
+There are only these two modes. The mode says what the host stores, not
+who starts the transfer: a host that pulls on a schedule and a source that
+pushes to the host are both `kept`.
+
+1. **Declaration.** A server MUST declare each connection's mode, and
+   MUST show it only to callers authorized for the connection (§2.3): in the
+   member `pcp.connection` of the connection's tools' `_meta`, as `data`
+   (§6.4), and to the controller on the management surface. The
+   context-level `connection_data` (§2.3, §9.1.1) states the widest case:
+   `live` only when every connection is `live`, and `kept` when any is.
+2. **What a tool returns is a page or a record.** Anything kept that a
+   tool other than the connection's own tools can return is stored as a
+   page or as an extension record (§8.5), and carries the id of the
+   connection it came from: a page has `source.origin: connector` and
+   `source.connection: <id>`; a record carries the id in its provenance.
+   Caches and indexes that only serve the connection's own tools stay
+   caches: they are content (§9.1.1), are left out of archives (§8.2
+   item 8), and erasure reaches them.
+3. **Kept pages are reference pages.** Kept data enters as reference
+   pages, as for a reference import (§8.7.3 item 2): approved, with
+   `lifecycle: stale`, never as proposals. A principal promotes a kept
+   page as it promotes any reference page. A later sync updates or
+   removes only pages whose latest change is its own; once a principal
+   changes a kept page, syncs leave it alone.
+4. **Audit.** For a `live` connection, the entry for each tool call (§7.5)
+   is the record. For a `kept` connection, the host also writes one entry
+   per sync run, under a server principal (`service:sync`), like the
+   retention sweep (§8.10 item 2): `channel: "system"`,
+   `action: "connection.sync"`, `categories: ["conn.<id>", "memory"]`, and
+   `counts` (`written`, `deleted`). Items a source pushes are counted in
+   the run that stores them.
+5. **Custody.** A sync runs under the context's custody (§9.1.1, data kept
+   from connections, item 1). Where the custody leaves the host no key
+   outside an authorized request, a connection cannot sync in the
+   background.
+6. **Switching modes.** Only the controller switches a connection from
+   `live` to `kept`, as an explicit act on the management surface. The
+   switch is audited (`channel: "management"`,
+   `action: "connection.data"`, `categories: ["conn.<id>"]`). A switch
+   from `kept` to `live` stops syncs, and the host offers the deletion of
+   item 7 for the data already kept.
+7. **Removing a connection.** When a connection with kept data is
+   removed, the host MUST offer to delete what it kept from it, and MUST
+   say what happens: how many pages and records it holds from the
+   connection, that deleting them is the default, that pages and records
+   not deleted stay in the context and are no longer synced, and that
+   nothing at the source is changed. Deleting them is a deletion
+   (§8.10 item 3), audited like any other, not an erasure (§8.9).
+8. **Export and restore.** An export holds a `kept` connection's pages and
+   records like any others, and the connection's configuration as §8.5
+   item 5 says. A restore recreates every connection as `live`; the
+   controller switches it to `kept` again (item 6).
+9. **Change feed.** Kept pages appear in `memory_changes` (§5.8) like any
+   other page, and pages a sync removes appear as removals.
+
 ## 7. Scopes, consent and audit
 
 ### 7.1 Scope grammar and hierarchy
@@ -1302,6 +1488,56 @@ principal and partition.
 - The server MUST enforce it in the data query itself (§5.5 item 1).
 - Changes to the access list are audited (`categories: ["partition"]`).
 
+**Further partitions of a page.** A page's `also_in` (§5.2.1) lists
+partitions other than its owner. In a context with the `partitions`
+feature:
+
+1. **Read, and only read.** A principal with `read` on any partition in
+   `also_in` MUST be able to read the page as if it held `read` on the
+   owner partition. The token's scopes and sensitivity still apply (§5.3
+   item 3). `propose`, `write` and `review` on the page are decided by the
+   owner partition alone: a right on a further partition never lets a
+   principal change the page, see its proposals or resolve its reviews
+   (§5.4).
+2. **Listing a partition is a write to it.** Adding a partition to
+   `also_in` puts the page in front of that partition's readers, so it
+   requires `write` on the owner partition and `write` on the partition
+   added. Removing one requires `write` on the owner partition. Without
+   these the write fails with `forbidden`. A change to `also_in` is a
+   change to the page: it goes through review where the owner partition
+   needs it (§5.4), takes effect when it is approved, and is audited with
+   `categories: ["memory", "partition"]`.
+3. **Valid values.** Each name is an existing partition of the context
+   other than the owner, without repeats. Anything else, a name the caller
+   cannot read, or `also_in` in a context without the `partitions` feature,
+   MUST be rejected with `invalid_input`, with the same message in every
+   case (§5.3 item 5). An empty array clears the list. A server MUST NOT
+   drop the key silently (§5.2.2).
+4. **Updates keep what they do not name.** An update without `also_in`
+   keeps the stored list, like `partition` (§5.2.2). An update with it
+   changes only the names the caller can read; stored names the caller
+   cannot read are kept.
+5. **What a reader sees.** A page is returned with its `partition`, and
+   with only those names in `also_in` that the caller can read. A
+   principal that reads a page through a further partition therefore
+   learns the name of the owner partition, and nothing else about it. This
+   is the one exception to §5.3 item 5, and the reason controllers keep
+   sensitive words out of partition names (§7.5).
+6. **Retrieval.** `memory_search`, `memory_list`, `memory_read` and
+   `context_brief` treat a page as readable when the caller has `read` on
+   its owner partition or on a further one (§5.5 item 1). A partition
+   filter (`partitions` in `memory_search`, `partition` in `memory_list`)
+   matches a page by its owner partition, or by a further partition the
+   caller can read. A page is never returned twice.
+7. **Removing a partition.** When a partition is deleted, the server
+   removes its name from every `also_in`. When access to a further
+   partition is taken from a principal, the pages it read only through
+   that partition leave its reach at once.
+8. **Derived data.** An index, embedding or cache of a page is content of
+   the owner partition (§5.5 item 5). A server MUST NOT copy the page into
+   a further partition's store to serve it: there is one page, so there is
+   nothing to drift.
+
 ### 7.4 Delegated access
 
 When an agent principal acts for a human (the `delegation` feature), the
@@ -1321,7 +1557,9 @@ list.
 
 - The server MUST provide a way (UI or API) to list active grants (§3.4
   item 4: client, principal, scopes, created, last used, and the stable
-  grant id that survives token refresh) and to revoke each individually. A RECOMMENDED shape is drafted in
+  grant id that survives token refresh) and to revoke each individually.
+  It SHOULD also let the controller narrow each grant without a new
+  consent (§3.4 item 10). A RECOMMENDED shape is drafted in
   [`docs/management-api.md`](docs/management-api.md) (informative).
 - The server MUST keep an **access log** per context and expose it through
   `audit_list` under `audit:read`, and to the controller on the management
@@ -1348,7 +1586,7 @@ controllers SHOULD NOT put sensitive words in partition names.
 The server MUST write an entry for every tool call (including failed
 calls; `outcome` is `ok` or the §6.3 error code), every management action,
 every review resolution, every access-list change, every grant created,
-widened or revoked, and every principal and key change.
+widened, narrowed or revoked, and every principal and key change.
 
 `audit_list` MUST NOT become a side channel. When it returns an entry to a
 principal other than the controller, it MUST remove the categories,
@@ -1377,7 +1615,11 @@ from every copy the server controls (**erasure**). All three are core.
 3. **Partial exports.** A partial archive lists what it leaves out in
    `omitted` with reason `not_authorized`, by category only. It MUST NOT
    reveal names, counts or anything else about partitions or pages the
-   requester cannot read (§5.3 item 5). A partial archive can be imported
+   requester cannot read (§5.3 item 5). A page the requester reads through
+   a further partition (§7.3) is in the archive as the requester sees it:
+   with its `partition`, and with the names in `also_in` that the requester
+   can read. Its owner partition is then listed in `context.json` by name
+   only, with an empty access list. A partial archive can be imported
    but not restored (§8.7).
 4. **Archives a server keeps** for download are content: the context's
    encryption declaration covers them, they expire after a documented
@@ -1451,7 +1693,8 @@ connections/<id>.json         connection configuration (§8.5)
 5. **Context descriptor.** `context.json` conforms to
    [`schemas/0.3/export.context.schema.json`](schemas/0.3/export.context.schema.json).
    It lists every principal, including removed principals that any file in
-   the archive names, and every partition with its access list (§7.3). In a
+   the archive names, and every partition with its access list (§7.3) and
+   its own `encryption`, if it has one (§9.1.9). In a
    context without the `partitions` feature it lists `default` with an empty
    access list. Roles are informative.
 6. **Audit.** `audit/log.jsonl` holds one audit entry (§7.5) per line. A
@@ -1527,7 +1770,9 @@ Archives use the §2.4 vocabulary in two declarations.
    show it to the controller, and MUST warn before importing into a context
    whose `readable_by` includes a party the source's did not (for example
    from `user` custody into `host` custody), or whose controller differs
-   (§9.2.3 item 5).
+   (§9.2.3 item 5). A partition's own declaration in `context.json` is what
+   that partition's pages were promised, and the warning applies to each
+   target partition against it.
 2. **Archive level.** The whole archive is encrypted as one envelope, for
    example `<name>.pcp.zip.age`. This hides paths and the manifest. The
    envelope MUST use a self-describing format (age, OpenPGP or JWE, for
@@ -1553,7 +1798,9 @@ Archives use the §2.4 vocabulary in two declarations.
    Ciphertext that the controller cannot decrypt with keys it holds is not
    an export: it goes in `omitted` with reason `encrypted_key_unavailable`.
    An exporter SHOULD offer file-level encryption for special-category
-   namespaces (§4.6 rule 4) in an otherwise plaintext archive.
+   namespaces (§4.6 rule 4) in an otherwise plaintext archive. These
+   defaults apply per partition: the pages of a sealed partition (§9.1.9)
+   follow its custody, even in an archive whose other files are plaintext.
 6. **Importers** verify hashes before decrypting. A file that fails to
    decrypt fails the archive in restore mode and is `invalid` in import
    mode.
@@ -1683,16 +1930,51 @@ For each page in the archive, an importer in import mode:
    "pcp"`, `at`, `exporter`, the source `context`, the source `id`, the
    file's `sha256`, the source `recorded_at`, `source`, and `review` and
    `partition` when it changed them.
-2. **Applies review.** In a context with the `review` feature every
-   imported page is a proposal: `review: {state: proposed, generated: {by,
-   at}}`, with `by` the stamped `source.principal` and `at` the import
-   instant; the source's review object moves to `x_import.review`. The
-   target's own reviewers approve it (§5.4). A server MAY let its
-   controller approve a whole import at once; the audit entry records it
-   and each page gets `verified` by the controller. In a context without
-   `review`, imported pages are approved, and source pages that are
-   proposed or rejected are skipped (`skipped_review_state`) unless the
-   requester asks for them as approved pages.
+2. **Applies review.** The request's `import_as` says how pages land. In
+   every form the source's review object moves to `x_import.review`.
+   - `proposed` (the default in a context with the `review` feature):
+     every imported page is a proposal: `review: {state: proposed,
+     generated: {by, at}}`, with `by` the stamped `source.principal` and
+     `at` the import instant. The target's own reviewers approve it
+     (§5.4).
+   - `approved` (the default in a context without `review`): imported
+     pages are approved. In a context with `review`, a server MAY offer
+     this to the controller only, as an approval of the whole import:
+     each page gets `review: {state: approved, generated: {by, at},
+     verified: [{by, at}]}`, with the controller in `verified`.
+   - `reference`: pages are approved as with `approved`, and each page
+     whose `lifecycle` is absent or `active` gets `lifecycle: stale`;
+     `validated`, `stale` and `archived` are kept. In a context with
+     `review`, only the controller may choose it.
+
+   Source pages that are proposed or rejected are never approved by
+   `approved` or `reference`: in a context with `review` they land as
+   proposals, and in a context without it they are skipped
+   (`skipped_review_state`) unless the requester asks for them as
+   approved pages.
+
+   **Reference imports.** A reference import records that the archive is
+   a faithful copy of what its source said, not that its content is
+   current. It is meant for bulk imports from other tools (§8.7.5): a
+   workspace, a wiki, a folder of documents. Nobody can sensibly review
+   hundreds of pages one by one, and until someone does, §5.4 item 4
+   keeps proposals out of retrieval. A server that offers `approved` in a
+   context with `review` SHOULD also offer `reference`.
+   - Reference pages are retrieved as §5.5 item 2 says for `stale` pages:
+     when asked, or when no current page matches, and always with their
+     dates.
+   - Promoting a reference page is an ordinary change: a write that sets
+     `lifecycle` to `active` or `validated`, which in a context with
+     `review` goes through §5.4 like any other write, or a new page whose
+     `derived_from` names it.
+   - A reference import never revises or replaces an existing page:
+     `on_conflict` is `skip` (its default) or `rename`, and a request
+     with `revise` or `replace` is rejected before anything is written.
+
+   Choosing `approved` in a context with `review`, or `reference` in any
+   context, writes an audit entry of its own besides item 11's:
+   `channel: "import"`, `action: "import.approve"` or
+   `"import.reference"`, `categories: ["review"]`, and the counts.
 3. **Imports pages only.** Revisions and history belong to the source's
    review and versioning; they are reported, not imported. The source's
    audit log and receipts describe another context and are not imported.
@@ -1708,7 +1990,8 @@ For each page in the archive, an importer in import mode:
    - by a page with the same idempotency key (item 6): `skipped_duplicate`;
    - by a page the importer cannot read: `skipped_conflict`, or `renamed`
      under `on_conflict: rename`, revealing nothing else (§5.2.2);
-   - otherwise as the request's `on_conflict` says. `revise` (the default
+   - otherwise as the request's `on_conflict` says (a reference import
+     allows only `skip` and `rename`, item 2). `revise` (the default
      with `review`) makes the incoming page a pending revision of the
      existing one. `skip` (the default without `review`) reports
      `skipped_conflict`. `rename` stores it at `<path>-imported-<n>`, with
@@ -1739,7 +2022,11 @@ For each page in the archive, an importer in import mode:
    `partition_map`. Import never creates partitions or changes access
    lists, and the importer needs `propose` or `write` on every target
    partition; if it lacks one, the import is rejected before anything is
-   written.
+   written. Names in `also_in` are mapped with the `partition_map` too. A
+   further partition that has no mapping, or on which the importer lacks
+   `write`, is left out of `also_in`, kept in `x_import.also_in` and
+   reported; the page is still imported. Import never lets more
+   principals read a page than the importer could with a write (§7.3).
 8. **Converts timestamps.** Server-stamped instants (`updated`,
    `recorded_at`, `expires`, review `at`) become RFC 3339 UTC: values like
    `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SS` without an offset are
@@ -1770,8 +2057,9 @@ Extension data follows §8.5 item 4 in both modes.
 #### 8.7.4 Import report
 
 An import returns a report conforming to `$defs/import_report` in the
-manifest schema: mode, status (`complete`, `partial` or `rejected`), the
-archive's exporter, `exported_at` and manifest hash, counts per outcome,
+manifest schema: mode, status (`complete`, `partial` or `rejected`), in
+import mode the form the pages landed in (`import_as`: `proposed`,
+`approved` or `reference`), the archive's exporter, `exported_at` and manifest hash, counts per outcome,
 and per item outcomes with paths. The report goes only to the requester;
 the audit entry carries the counts.
 
@@ -1784,7 +2072,8 @@ formats are in
 hashes, the importer computes `x_import.sha256` over the record as received
 (for JSON records, over its RFC 8785 canonical form). An export produced by
 a model summarizing memory is lossy by design; an importer SHOULD use the
-source's lossless listing instead when one exists.
+source's lossless listing instead when one exists. Bulk imports from other
+tools are what the reference form (§8.7.3 item 2) is for.
 
 ### 8.8 Round trip
 
@@ -2081,6 +2370,22 @@ A server declares `device` only if:
   exist only on devices of principals, and in the clients principals
   authorized to receive results. The host stores, syncs and serves
   ciphertext, and its own components never hold a key.
+
+  In this subsection, a **principal's device** is a machine the principal
+  controls: the principal holds its administrative credentials, and the
+  host can neither sign in to it nor change its software. A phone, a laptop
+  or a home server qualifies. Software updates that the principal accepts,
+  or can turn off, do not count as the host changing its software; a
+  channel through which the host can push code to the machine without the
+  principal's consent does. The server's documentation says how the device
+  runtime is updated. A machine the principal rents qualifies too,
+  if the host is not its provider; the server's documentation then names the
+  provider, as it names a subprocessor (§9.1.2 item 1). A node the host
+  operates is not a principal's device, whatever it runs, and neither is a
+  machine the host rents to the principal. A server that serves a context
+  through such a node declares the custody that then holds, `user` (§9.1.3)
+  or `host` (§9.1.2). A node in an attested enclave is not a principal's
+  device either (see below).
 - **V2. The MCP endpoint is on a device.** A runtime on a principal's
   device answers MCP requests. When a remote client reaches it through a
   host relay, the relay MUST NOT be able to read requests or responses:
@@ -2101,8 +2406,35 @@ A server declares `device` only if:
 - **V4. Every path, not only the endpoint.** The management surface, sync,
   backups and exports meet V1 too: a web panel that decrypts in the browser
   meets it; a server-rendered panel does not.
+- **V5. Grants are approved on a device.** A grant (§3.4 item 4) takes
+  effect only once a principal approves it on one of their devices, and the
+  device runtime verifies every token itself. A token the host can issue on
+  its own MUST NOT unlock anything: the runtime rejects it with 401 and
+  `error="invalid_token"`, as it rejects a token for another context. This
+  holds for every way a token is obtained: a new consent, a refresh, a step-up
+  (§3.5 item 5) and managed authorization (§3.7). The runtime checks each
+  token's scopes against the grant as the principal approved it, so the host
+  cannot widen a grant either. Revoking or narrowing a grant only removes
+  access, so the runtime MAY accept it from the host's authorization server
+  as well as from a device.
 
-`e2e: true` MAY be declared only when V1 to V4 hold. An attested enclave
+Ways to meet V5 (informative):
+
+1. The authorization server and the consent screen (§3.6) run on the
+   device, reached through the same relay hostname as the MCP endpoint.
+   Discovery, metadata, authorization, token and MCP requests then all
+   travel inside the encrypted session of V2, and the host never sees a
+   code or a token.
+2. The host keeps its authorization server, and the device signs or
+   countersigns each grant when a principal approves it there. The runtime
+   accepts only tokens of grants it signed, for example by keeping the list
+   of grants itself or by checking its own signature in each token.
+
+A reviewer checks that no token the host can mint is accepted by the
+runtime: for example, the host's authorization server issues a token for a
+client no principal approved on a device, and the runtime answers 401.
+
+`e2e: true` MAY be declared only when V1 to V5 hold. An attested enclave
 the operator cannot read is not `device` custody; v0.3 has no value for it,
 so such a server declares what holds without relying on the enclave
 (deferred to v0.4).
@@ -2201,6 +2533,58 @@ rotates the context keys.
 A receipt's propagation entry says how each store was cleared: `deleted`
 or `shredded` (§8.9.3).
 
+#### 9.1.9 Custody per partition
+
+A context with the `partitions` feature MAY hold partitions under different
+custody. A **sealed partition** is one whose own `encryption` (§2.4)
+declares `user` or `device` custody while the context's is wider: a
+partition under `user` custody in a `host` context, or under `device`
+custody in a `host` or `user` context.
+
+1. **The declaration.** A partition's `encryption` follows §2.4 and this
+   section with "partition" for "context": `principals` means the
+   principals that have `read` on the partition (§7.3), and the partition's
+   content is its pages, their revisions and history, and everything
+   derived from them (§9.1.1). A partition's declaration MUST NOT name
+   fewer parties than really can read that content. A partition without
+   its own declaration has the context's.
+2. **The widest case.** The context's `encryption` covers every partition:
+   its `key_custody` is the widest any partition declares (`host`, then
+   `user`, then `device`), its `readable_by` lists every party that any
+   partition lists, and `e2e` is `true` only if every partition declares
+   `e2e: true`. A server MUST keep the context's declaration true whenever
+   it adds a partition or changes one's custody.
+3. **§9.1 per partition.** A sealed partition under `user` custody meets
+   U1 to U6 (§9.1.3), and one under `device` custody meets V1 to V5
+   (§9.1.4), for its own content, with "partition key" for "context key":
+   - its content is encrypted under partition keys of its own, never under
+     a key that the wider custody lets the host use;
+   - no index, embedding, cache, queue or worker of another partition holds
+     its content (U4). One search MAY rank results from a sealed partition
+     together with others, but only inside a request that decrypts the
+     sealed part, never through an index the host can read on its own;
+   - U6 and V1 apply to the access list too: removing a principal's `read`
+     on the partition, or the principal, deletes every copy of the
+     partition key wrapped for them, and the partition key is rotated as
+     §9.1.7 item 2 says for a context key;
+   - its archives, exports and erasures follow §9.1.8 under its own
+     custody, and its locked state follows §9.1.5.
+4. **Metadata stays metadata.** §9.1.1 is unchanged. Partition names,
+   access lists, page ids and the other metadata it lists MAY stay readable
+   under the context's custody, so access control, retention and audit
+   keep working. Page paths and titles are content, so a sealed partition's
+   paths are sealed with it.
+5. **Moving pages.** Moving a page into a sealed partition (§5.3 item 4)
+   encrypts it under the partition's keys and deletes the readable copies
+   the wider partition held, including derived data; backups age out as
+   §9.1.8 says for erasure. Moving a page out of a sealed partition makes
+   it readable by the parties of the target partition; a client MAY warn
+   before it does. Both are audited like any write.
+6. **Reaching a sealed partition.** A host component that cannot decrypt a
+   partition treats its pages as locked (§9.1.5 item 2) and reveals no
+   content. How a client reaches the pages of a partition under `device`
+   custody through the context's MCP endpoint is an open question (§11).
+
 ### 9.2 Work, personal and organization control
 
 Work and personal context are separate contexts (§1.2). This
@@ -2292,7 +2676,8 @@ controls.
 1. **Remove the principal.** The controller MUST be able to remove a
    principal at once. Removal revokes every grant of that principal (their
    tokens stop working within the bound of §3.4 item 5), deletes every key
-   copy wrapped for them and rotates context keys as §9.1.7 item 2 says,
+   copy wrapped for them, of context keys and of partition keys (§9.2.5
+   item 3), and rotates those keys as §9.1.7 item 2 says,
    ends any delegation to or from them (§7.4), and sets their status to
    `removed` in the context descriptor (§8.2 item 5). The principal id is
    never reused: a server whose ids come from reusable account names keeps
@@ -2320,6 +2705,40 @@ controls.
    hold keeps is reported as residue in the receipt.
 5. **Audit.** Removal, the leaver export and principal erasure are audited
    (`principal` category).
+
+#### 9.2.5 Sealed partitions in organization-controlled contexts
+
+A **sealed partition** is a partition whose own `encryption` declares
+`user` or `device` custody while the context's is wider (§9.1.9). In an
+organization-controlled context (`controller_type: "org"`, §9.2.1, in a
+work or a team context), sealing keeps a
+partition from the host, not from the controller: retention, legal holds,
+audit and offboarding (§9.2.4) keep working for it.
+
+1. **The controller can reach the keys.** Every partition key of a sealed
+   partition MUST be held under the context's controller: at least one
+   copy is wrapped for a principal the controller appoints for it, who
+   then has `read` on the partition (§7.3), or for an escrow holder the
+   controller names, which the partition's `readable_by` lists as `escrow`
+   (§9.1.6). The principal who seals a partition MUST be told, when it is
+   set up and on the management surface, who else can read it, as §9.2.1
+   item 2 says for the context.
+2. **No personal key holder alone.** A personal context MUST NOT be the
+   only key holder for a partition of an organization-controlled context.
+   A copy that only a secret of a personal context opens, or that only a
+   personal context's key store or runtime holds, does not count for
+   item 1.
+3. **Offboarding.** Removing a principal (§9.2.4 item 1) deletes every copy
+   of a partition key wrapped for them, and rotates every partition key
+   they could unwrap, as §9.1.7 item 2 says for a context key. The copy of
+   item 1 lets the rotation run without the person who left, and nothing
+   they sealed is lost to the controller.
+4. **The last holder.** A server MUST NOT seal a partition unless item 1
+   holds, and MUST refuse to remove the last principal or escrow holder
+   that item 1 relies on for a partition until another holds a copy.
+
+Personal contexts and work contexts the person controls are unaffected:
+their controller is the principal (§9.2.1).
 
 ### 9.3 Network-facing endpoints
 
@@ -2534,6 +2953,18 @@ that context:
 3. the `M` and `R` requirements that apply have been checked; and
 4. discovery `export` is `true` (§8.1).
 
+The requirements of a profile are the rows of
+[`docs/conformance.md`](docs/conformance.md) whose Profile column is `all` or
+names that profile (`P` for Personal, `T` for Team), and each row that names
+a feature, a tool or a custody the context uses (§10.1). A suite run is for
+one profile, and a report used for a claim MUST name it.
+
+Each requirement id has one result in a run. Where more than one check
+covers an id, the result is the first of these that any of them gives:
+failed, SHOULD not met, passed, skipped. An id skipped for more than one
+reason counts as not run, as in item 1, unless every reason is that the
+context does not use the feature.
+
 A server MUST NOT claim a profile it fails: the claim is a statement the
 suite can check (§1.1 principle 6). A failed SHOULD does not prevent a claim.
 
@@ -2559,15 +2990,19 @@ archives the server has restored, and that has restored the server's.
 
 - **Federation:** can two contexts share scoped context with each other, for
   example within a family?
-- **Connections:** a push or pull ingestion contract, and schemas for
-  connection tools.
+- **Connections:** schemas for connection tools.
 - **Reserved namespaces:** writing the schemas for `pcp.residency`,
   `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`, which stay empty
   until then (§4.6 rule 5).
 - **Memory conflicts:** whether client-side resolution through `relations`
   (§5.2) is enough, or a server needs a normative merge and supersession rule.
-- **Pages in several partitions:** some team servers file one item under
+- **Pages in several partitions:** a page can give further partitions `read`
+  (§7.3). Whether any of them needs more than `read` is open: some team
+  servers file one item under
   several scopes, and a page has one partition today.
+- **Sealed partitions over MCP:** how a client reads and writes the pages
+  of a partition under `device` custody (§9.1.9) in a context whose MCP
+  endpoint the host serves.
 - **Encryption:** searchable encryption, and a custody value for runtimes in
   attested enclaves that the operator cannot read (§9.1.4).
 - **Tokens:** sender-constrained tokens (DPoP), and per-partition grants
@@ -2728,7 +3163,7 @@ Mapping the old encryption fields: storage encrypted with keys the host
 holds (`at_rest: true`), or plaintext, is `{"key_custody": "host",
 "readable_by": ["principals", "host"]}`. A server with user-held keys
 declares `user` only once it meets U1 to U6 (§9.1.3). `e2e: true` stays true
-only for `device` custody that meets V1 to V4 (§9.1.4); otherwise it becomes
+only for `device` custody that meets V1 to V5 (§9.1.4); otherwise it becomes
 `false`.
 
 ### B.2 Authorization

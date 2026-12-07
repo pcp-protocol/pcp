@@ -1,0 +1,44 @@
+{
+  "pcp_version": "0.4",
+  "matters": [
+    {
+      "title": "Deposit dispute, old flat",
+      "kind": "property",
+      "status": "open",
+      "jurisdiction": "ES",
+      "role": "claimant",
+      "opened": "2026-06-02",
+      "key_dates": [
+        {
+          "date": "2027-01-19",
+          "label": "Hearing"
+        }
+      ],
+      "counsel": "Lena Ortiz",
+      "case_reference": "ends 0417"
+    }
+  ],
+  "contracts": [
+    {
+      "title": "Flat lease",
+      "kind": "lease",
+      "counterparty": "Inmobiliaria Sol",
+      "signed": "2025-08-20",
+      "starts": "2025-09-01",
+      "ends": "2030-08-31",
+      "renewal": "automatic",
+      "notice_by": "2030-05-31",
+      "kept_at": "Documents folder, Housing"
+    }
+  ],
+  "representatives": [
+    {
+      "name": "Lena Ortiz",
+      "firm": "Ortiz Abogados",
+      "area": "property",
+      "jurisdiction": "ES",
+      "contact": "lena@ortiz.example"
+    }
+  ],
+  "updated": "2026-11-20T09:00:00Z"
+}

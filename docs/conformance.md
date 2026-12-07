@@ -30,6 +30,10 @@ it as a warning.
 - `v0.4`: new in v0.4. A run for v0.3 leaves it out; a run for v0.4
   (`--pcp-version 0.4`, or a server that announces 0.4) includes it.
 
+A claim is for one profile (SPEC §10.3). Its requirements are the rows marked
+`all`, the rows marked with that profile's letter, and the feature rows the
+context uses.
+
 **Check.** How it is verified:
 
 - `S`: the suite checks it black-box with one token or none.

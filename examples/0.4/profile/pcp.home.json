@@ -1,0 +1,59 @@
+{
+  "pcp_version": "0.4",
+  "addresses": [
+    {
+      "label": "Home",
+      "kind": "primary",
+      "lines": [
+        "Calle Ejemplo 12, 3B"
+      ],
+      "postal_code": "29001",
+      "city": "Málaga",
+      "country": "ES",
+      "tenure": "rented",
+      "since": "2025-09-01",
+      "access_notes": "Ring 3B. Parcels can be left with the concierge."
+    }
+  ],
+  "household": {
+    "adults": 2,
+    "children": 1,
+    "pets": [
+      {
+        "name": "Nube",
+        "species": "cat"
+      }
+    ]
+  },
+  "services": [
+    {
+      "kind": "internet",
+      "provider": "Fibra Ejemplo",
+      "address": "Home",
+      "contact": "https://fibra.example/support",
+      "customer_reference": "ends 9930"
+    },
+    {
+      "kind": "landlord",
+      "provider": "Inmobiliaria Sol",
+      "address": "Home",
+      "contact": "+34 952 555 020"
+    }
+  ],
+  "vehicles": [
+    {
+      "label": "The Golf",
+      "kind": "car",
+      "make": "Volkswagen",
+      "model": "Golf",
+      "year": 2019,
+      "energy": "petrol",
+      "plate": "1234 XYZ",
+      "vin_reference": "A04512",
+      "inspection_due": "2027-04-30",
+      "insurance_renewal": "2027-02-01",
+      "kept_at": "Home"
+    }
+  ],
+  "updated": "2026-11-20T09:00:00Z"
+}
