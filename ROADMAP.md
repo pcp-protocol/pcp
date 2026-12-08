@@ -14,8 +14,8 @@ describes, and anyone can propose a change to this page (see
 |---|---|---|
 | [v0.3](https://github.com/pcp-protocol/pcp/releases/tag/v0.3) | The first version independent implementations can build against | Released |
 | [v0.3.x](#v03x-prove-it) | Prove it: first conformance claims, first round trip between two implementations | In progress |
-| [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Proposals open for comment, help wanted |
-| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile, licensed exports | Open for proposals |
+| [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Most changes merged; tests and a release candidate next |
+| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile, sealed pages, licensed exports | Open for proposals |
 | [v0.6](#v06-between-contexts) | Between contexts: sharing, moving hosts without reconnecting, merging | Open for ideas |
 | [v1.0](#v10-stable) | Stable: a compatibility promise | Criteria drafted |
 
@@ -26,10 +26,12 @@ describes, and anyone can propose a change to this page (see
   authorization for current MCP, and defined key custody.
 - A conformance suite checks a server against 197 requirements, and a
   reference server passes it in CI on every change.
-- More than twenty changes for v0.4 are open as pull requests, each for at
-  least 14 days of comment. A
+- Most of v0.4 is merged, each change after at least 14 days of comment.
+  The connection rules have 32 requirements of their own, and the suite
+  checks them against the reference server. Sealed pages and supersession
+  moved to v0.5, because nothing runs them yet. A
   [draft of the migration notes](https://github.com/pcp-protocol/pcp/pull/109)
-  collects what they ask of a v0.3 server or client.
+  collects what v0.4 asks of a v0.3 server or client.
 - **No implementation claims conformance yet, and no archive has made a
   round trip between two independent implementations.** SPEC §10.4 says
   that round trip is the only test of what PCP is for. That is why the next
@@ -127,11 +129,6 @@ Key custody and sealed content:
 - Key custody per partition, so one partition of a context can be sealed
   while the rest stays readable by the host
   ([#85](https://github.com/pcp-protocol/pcp/issues/85)).
-- Sealed pages: a shape for pages the server stores and cannot read
-  ([#86](https://github.com/pcp-protocol/pcp/issues/86)), and a way to share
-  their keys with a new device
-  ([#95](https://github.com/pcp-protocol/pcp/issues/95)). Both need running
-  code before they merge.
 - Who may hold the keys of a sealed partition in a context an organization
   controls ([#88](https://github.com/pcp-protocol/pcp/issues/88)).
 
@@ -145,13 +142,9 @@ Import, memory and management:
 - A change feed, so a client that keeps its own copy can ask what changed
   since its last sync, removals included
   ([#87](https://github.com/pcp-protocol/pcp/issues/87)).
-- Memory conflicts ([#42](https://github.com/pcp-protocol/pcp/issues/42)).
-  Proposed: no merge rule, and a defined effect for the `supersedes`
-  relation ([#102](https://github.com/pcp-protocol/pcp/pull/102), needs running code).
 - Pages that belong to several partitions
-  ([#43](https://github.com/pcp-protocol/pcp/issues/43)). Proposed: a page
-  keeps one owner partition and can give further partitions read access
-  ([#101](https://github.com/pcp-protocol/pcp/pull/101)).
+  ([#43](https://github.com/pcp-protocol/pcp/issues/43)): a page keeps one
+  owner partition and can give further partitions read access.
 
 Discovery and versions:
 
@@ -165,26 +158,25 @@ Discovery and versions:
 Extensions:
 
 - Schemas for the five reserved profile namespaces: `pcp.residency`,
-  `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`. First drafts
-  are open together in [#108](https://github.com/pcp-protocol/pcp/pull/108). Domain knowledge matters more here than
-  protocol knowledge: corrections from people who work with immigration,
-  legal or financial records are what the drafts need.
-- The shared documents and handoffs slots, registered by the implementers
-  who need them (SPEC §6.5).
+  `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`. Domain knowledge
+  matters more here than protocol knowledge: corrections from people who
+  work with immigration, legal or financial records are what they need.
 
 Conformance:
 
-- A requirement family for connections, suite 0.4, and [migration notes](docs/migrating-0.3-to-0.4.md) from
-  v0.3.
+- A requirement family for connections and suite 0.4 (done).
+- Requirements and checks for the other merged changes: the change feed,
+  further partitions and key custody. They come before the release
+  candidate.
+- [Migration notes](docs/migrating-0.3-to-0.4.md) from v0.3.
 
 **Done when:** every issue in the milestone is closed or moved with a
 reason, the suite passes on the reference server, and each new requirement
 has been run by at least one real implementation.
 
 **Help wanted:** if you build connectors, or run a service that hosts them,
-comment on the connection issues. If you build a runtime that holds keys on
-a device, comment on the custody issues, and on the encryption format for
-sealed pages most of all. If you know immigration, legal, family or
+comment on the connection rules. If you build a runtime that holds keys on
+a device, comment on the custody rules. If you know immigration, legal, family or
 financial records, review the namespace schemas.
 
 ## v0.5: Trust you can check
@@ -210,6 +202,24 @@ trust the host.
   requirements.
 - **Custody:** a value for runtimes in attested enclaves that the operator
   cannot read, and guidance on searchable encryption (SPEC §9.1, §11).
+- **Sealed pages:** a shape for pages the server stores and cannot read
+  ([#86](https://github.com/pcp-protocol/pcp/issues/86), draft in
+  [#96](https://github.com/pcp-protocol/pcp/pull/96)), and a way to share
+  their keys with a new device
+  ([#95](https://github.com/pcp-protocol/pcp/issues/95), draft in
+  [#98](https://github.com/pcp-protocol/pcp/pull/98)). Moved from v0.4:
+  both need running code before they merge. If you build a runtime that
+  holds keys on a device, the encryption format is where comments help
+  most.
+- **Memory conflicts**
+  ([#42](https://github.com/pcp-protocol/pcp/issues/42)). Proposed: no
+  merge rule, and a defined effect for the `supersedes` relation
+  ([#102](https://github.com/pcp-protocol/pcp/pull/102)). Moved from v0.4:
+  it needs cases from real use, and running code.
+- **The shared documents and handoffs slots**, registered by the
+  implementers who need them (SPEC §6.5,
+  [#49](https://github.com/pcp-protocol/pcp/issues/49),
+  [#50](https://github.com/pcp-protocol/pcp/issues/50)).
 - **Licensed exports.** A business that keeps its work context in PCP
   could license a slice of it, such as decisions, provenance and the record
   of which proposals people approved, rejected or edited, to someone who

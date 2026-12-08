@@ -89,9 +89,14 @@ v0.3 implementation has nothing to do for them in v0.4.
   Proposed in [#110](https://github.com/pcp-protocol/pcp/pull/110): a
   server emits `"0.4"` only when it meets all of v0.4, and a client does
   not refuse a later version.
-- The requirement ids for the new rules. The connection rules have theirs:
-  CONN-01 to CONN-32 in [`conformance.md`](conformance.md), and suite 0.4
-  checks them with `--pcp-version 0.4`
-  ([#41](https://github.com/pcp-protocol/pcp/issues/41)). `pcp_context`
-  gets DISC-15 in #106. The other merged changes (the change feed,
-  `also_in`, reference imports, key custody) have no requirement ids yet.
+- Open points in the v0.4 text, found while writing the checks:
+  [#118](https://github.com/pcp-protocol/pcp/issues/118).
+
+## Requirement ids
+
+Every rule above that can be tested has an id in
+[`conformance.md`](conformance.md), tagged `v0.4`, and suite 0.4 runs them
+with `--pcp-version 0.4`: CONN-01 to CONN-33 for connections, MEM-25 to
+MEM-39 for the change feed, SCOPE-08 to SCOPE-21 for `also_in`, and KEY-16
+to KEY-33 with CTX-11 to CTX-15 for key custody. `pcp_context` gets DISC-15
+in #106.

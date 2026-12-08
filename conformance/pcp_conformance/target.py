@@ -39,6 +39,7 @@ class Options:
         self.pcp_version = kw.get("pcp_version")
         self.connection = kw.get("connection")
         self.connection_hook = kw.get("connection_hook")
+        self.changes_hook = kw.get("changes_hook")
 
 
 class Target:
