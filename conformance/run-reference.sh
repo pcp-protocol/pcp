@@ -38,7 +38,7 @@ echo "== connections (v0.4 checks, personal context, test connections from the h
 CONN_IDS="CONN-01,CONN-02,CONN-03,CONN-04,CONN-05,CONN-06,CONN-07,CONN-08,CONN-09,CONN-11,CONN-13,CONN-17,CONN-26,CONN-28"
 "$PY" -m pcp_conformance run --endpoint "$BASE/dana/mcp" --other-endpoint "$BASE/acme-dana/mcp" \
   --pcp-version 0.4 --profile personal --allow-writes --allow-register \
-  --connection-hook "$BASE/dana/test/connections" --only "$CONN_IDS"
+  --connection-hook "$BASE/dana/test/connections" --only "$CONN_IDS,DISC-15"
 kill $SERVER; wait $SERVER 2>/dev/null || true
 
 # Each deliberate violation must make the suite fail.

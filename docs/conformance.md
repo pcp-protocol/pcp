@@ -65,6 +65,7 @@ context uses.
 | DISC-12 | SHOULD | `sse_endpoint` is not emitted | 2.3 | all | S |
 | DISC-13 | MUST | Each alternate endpoint has its own context document and metadata, whose `resource` is that endpoint | 2.5, 9.8 | routes | S |
 | DISC-14 | MUST | `conformance` lists a profile only when `export` is `true` and the claim rules of §10.3 hold | 10.3 | all | S |
+| DISC-15 | MUST | The protected resource metadata's `pcp_context` is the URL of the context document, on the same origin as `resource`; the document there names this endpoint and this metadata | 2.5, 3.2 | all, v0.4 | S |
 
 ## AUTH: Transport and authorization (SPEC §3)
 
