@@ -15,7 +15,8 @@ def context_document(t, rec):
         raise Skip("no context document")
     errors = t.schema_errors("discovery.schema.json", doc)
     rec.expect("DISC-02", not errors, "; ".join(errors[:5]))
-    rec.expect("DISC-03", doc.get("pcp_version") == "0.3", f"pcp_version is {doc.get('pcp_version')!r}")
+    rec.expect("DISC-03", doc.get("pcp_version") == t.pcp_version,
+               f"pcp_version is {doc.get('pcp_version')!r}; this run checks {t.pcp_version}")
     kind, ct = doc.get("kind"), doc.get("controller_type")
     ok = (kind != "work" or ct in ("human", "org")) and (kind != "personal" or ct in (None, "human"))
     rec.expect("DISC-04", ok, f"kind {kind!r} with controller_type {ct!r}")

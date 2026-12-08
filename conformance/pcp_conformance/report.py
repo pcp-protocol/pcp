@@ -26,7 +26,7 @@ def _skip_kind(fs):
     return "not_run" if "not_run" in kinds else "not_applicable"
 
 
-def build(reqs, findings, opts, doc, doc_url, profile, duration, notices=()):
+def build(reqs, findings, opts, doc, doc_url, profile, duration, notices=(), spec_version=SPEC_VERSION):
     by_id = {}
     for f in findings:
         by_id.setdefault(f.id, []).append(f)
@@ -53,7 +53,7 @@ def build(reqs, findings, opts, doc, doc_url, profile, duration, notices=()):
     return {
         "report_format": FORMAT,
         "suite": {"name": "pcp-conformance", "version": __version__},
-        "spec_version": SPEC_VERSION,
+        "spec_version": spec_version,
         "profile": profile,
         "date": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "endpoint": opts.endpoint,
