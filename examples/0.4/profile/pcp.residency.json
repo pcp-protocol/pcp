@@ -1,0 +1,46 @@
+{
+  "pcp_version": "0.4",
+  "citizenships": [
+    {
+      "country": "NL",
+      "acquired_by": "birth"
+    }
+  ],
+  "residencies": [
+    {
+      "country": "ES",
+      "status": "permanent_resident",
+      "valid_from": "2021-03-01",
+      "work_allowed": true,
+      "document_reference": "green certificate",
+      "notes": "EU registration certificate, no end date."
+    }
+  ],
+  "visas": [
+    {
+      "country": "US",
+      "type": "B1/B2",
+      "valid_from": "2024-05-10",
+      "valid_until": "2034-05-09",
+      "entries": "multiple",
+      "max_stay_days": 180
+    }
+  ],
+  "tax_residencies": [
+    {
+      "country": "ES",
+      "since": "2021-01-01",
+      "tax_id_reference": "ends 42X",
+      "filing_deadline": "30 June"
+    }
+  ],
+  "travel_documents": [
+    {
+      "type": "passport",
+      "country": "NL",
+      "expires": "2031-08-14",
+      "document_reference": "ends K7"
+    }
+  ],
+  "updated": "2026-11-20T09:00:00Z"
+}

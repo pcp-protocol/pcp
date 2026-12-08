@@ -15,7 +15,7 @@ describes, and anyone can propose a change to this page (see
 | [v0.3](https://github.com/pcp-protocol/pcp/releases/tag/v0.3) | The first version independent implementations can build against | Released |
 | [v0.3.x](#v03x-prove-it) | Prove it: first conformance claims, first round trip between two implementations | In progress |
 | [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Proposals open for comment, help wanted |
-| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile | Open for proposals |
+| [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile, licensed exports | Open for proposals |
 | [v0.6](#v06-between-contexts) | Between contexts: sharing, moving hosts without reconnecting, merging | Open for ideas |
 | [v1.0](#v10-stable) | Stable: a compatibility promise | Criteria drafted |
 
@@ -26,6 +26,10 @@ describes, and anyone can propose a change to this page (see
   authorization for current MCP, and defined key custody.
 - A conformance suite checks a server against 197 requirements, and a
   reference server passes it in CI on every change.
+- More than twenty changes for v0.4 are open as pull requests, each for at
+  least 14 days of comment. A
+  [draft of the migration notes](https://github.com/pcp-protocol/pcp/pull/109)
+  collects what they ask of a v0.3 server or client.
 - **No implementation claims conformance yet, and no archive has made a
   round trip between two independent implementations.** SPEC §10.4 says
   that round trip is the only test of what PCP is for. That is why the next
@@ -66,9 +70,10 @@ code. No normative changes.
   recipe an implementation can copy.
 - **Errata.** Wording that real implementations found unclear, fixed as
   editorial changes. The [errata page](docs/errata.md) lists what has been
-  reported so far.
+  reported so far: nine items, five of them fixed. Two change what counts
+  toward a claim and are open for comment ([#104](https://github.com/pcp-protocol/pcp/pull/104)).
 - **Guides:** building a small Personal server from the reference server,
-  and connecting a client.
+  and [connecting a client](docs/connect-a-client.md).
 - **Schemas in a public schema registry**, in addition to this repository's
   pages (SPEC §11).
 
@@ -140,17 +145,30 @@ Import, memory and management:
 - A change feed, so a client that keeps its own copy can ask what changed
   since its last sync, removals included
   ([#87](https://github.com/pcp-protocol/pcp/issues/87)).
-- A decision on memory conflicts: are `relations` enough, or does a server
-  need a merge and supersession rule
-  ([#42](https://github.com/pcp-protocol/pcp/issues/42))?
-- A decision on pages that belong to several partitions
-  ([#43](https://github.com/pcp-protocol/pcp/issues/43)).
+- Memory conflicts ([#42](https://github.com/pcp-protocol/pcp/issues/42)).
+  Proposed: no merge rule, and a defined effect for the `supersedes`
+  relation ([#102](https://github.com/pcp-protocol/pcp/pull/102), needs running code).
+- Pages that belong to several partitions
+  ([#43](https://github.com/pcp-protocol/pcp/issues/43)). Proposed: a page
+  keeps one owner partition and can give further partitions read access
+  ([#101](https://github.com/pcp-protocol/pcp/pull/101)).
+
+Discovery and versions:
+
+- A client that was given only the endpoint URL can find the context
+  document before consent, on any host ([#106](https://github.com/pcp-protocol/pcp/pull/106), from errata E-09).
+- What `pcp_version` means on the wire, and what a release may change: a
+  server announces a version only when it meets all of it, a client does
+  not refuse a later version, and a release leaves clients of the previous
+  version working ([#110](https://github.com/pcp-protocol/pcp/pull/110)).
 
 Extensions:
 
 - Schemas for the five reserved profile namespaces: `pcp.residency`,
-  `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`. One pull request
-  each. Domain knowledge matters more here than protocol knowledge.
+  `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`. First drafts
+  are open together in [#108](https://github.com/pcp-protocol/pcp/pull/108). Domain knowledge matters more here than
+  protocol knowledge: corrections from people who work with immigration,
+  legal or financial records are what the drafts need.
 - The shared documents and handoffs slots, registered by the implementers
   who need them (SPEC §6.5).
 
@@ -166,8 +184,8 @@ has been run by at least one real implementation.
 **Help wanted:** if you build connectors, or run a service that hosts them,
 comment on the connection issues. If you build a runtime that holds keys on
 a device, comment on the custody issues, and on the encryption format for
-sealed pages most of all. The namespace schemas are a good first
-contribution to the specification.
+sealed pages most of all. If you know immigration, legal, family or
+financial records, review the namespace schemas.
 
 ## v0.5: Trust you can check
 
@@ -192,12 +210,23 @@ trust the host.
   requirements.
 - **Custody:** a value for runtimes in attested enclaves that the operator
   cannot read, and guidance on searchable encryption (SPEC §9.1, §11).
+- **Licensed exports.** A business that keeps its work context in PCP
+  could license a slice of it, such as decisions, provenance and the record
+  of which proposals people approved, rejected or edited, to someone who
+  trains or evaluates models. Exporting a slice works today. What is missing
+  is what makes it safe to build on: each person's consent recorded in the
+  archive, a declared redaction profile, license terms, withdrawal that
+  reaches the licensee, and a data card a broker can list. Off by default,
+  strictly opt-in, and it needs signed archives first
+  ([#114](https://github.com/pcp-protocol/pcp/issues/114)).
 - **An independent security review** of the specification and the threat
   model in [`SECURITY.md`](SECURITY.md). We are looking for reviewers, and
   for a sponsor if a paid review is the only way to get one.
 
 **Help wanted:** security engineers, OAuth people, anyone who operates
-enclaves, and client authors. This version needs the most outside eyes.
+enclaves, and client authors. This version needs the most outside eyes. For
+licensed exports: people who would sell or buy such data, and people who
+work in data protection.
 
 ## v0.6: Between contexts
 

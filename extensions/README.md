@@ -9,21 +9,43 @@ Two kinds of extension are registered here:
   one has a reverse-DNS id, a tool part and an `ext.<part>` scope pair
   (SPEC §6.5).
 
-## Profile namespaces (v0.3)
+## Profile namespaces
 
 | Namespace | Status | Schema | Sensitivity class |
 |---|---|---|---|
 | `pcp.health` | Draft (reference example) | [`../schemas/0.3/pcp.health.schema.json`](../schemas/0.3/pcp.health.schema.json) | **Special category**: SHOULD use a separate encryption key |
-| `pcp.residency` | Reserved | none | **Special category**: citizenship(s), visas, residency and tax status |
-| `pcp.legal` | Reserved | none | High: matters, contracts of record, attorney contacts |
-| `pcp.family` | Reserved | none | High: family structure, dependents, key dates, emergency contacts |
-| `pcp.finance` | Reserved | none | High: account references (never credentials), obligations, advisors |
-| `pcp.home` | Reserved | none | Medium: addresses, household, vehicles |
+| `pcp.residency` | Draft | [`../schemas/0.4/pcp.residency.schema.json`](../schemas/0.4/pcp.residency.schema.json) | **Special category**: citizenship(s), visas, residency and tax status. SHOULD use a separate encryption key |
+| `pcp.legal` | Draft | [`../schemas/0.4/pcp.legal.schema.json`](../schemas/0.4/pcp.legal.schema.json) | High: matters, contracts of record, attorney contacts |
+| `pcp.family` | Draft | [`../schemas/0.4/pcp.family.schema.json`](../schemas/0.4/pcp.family.schema.json) | High: family structure, dependents, key dates, emergency contacts |
+| `pcp.finance` | Draft | [`../schemas/0.4/pcp.finance.schema.json`](../schemas/0.4/pcp.finance.schema.json) | High: account references (never credentials), obligations, advisors |
+| `pcp.home` | Draft | [`../schemas/0.4/pcp.home.schema.json`](../schemas/0.4/pcp.home.schema.json) | Medium: addresses, household, vehicles |
 
-"Reserved" means the namespace and its sensitivity class are fixed by this
-registry, and **no server may store or return data in it until its schema is
-published here** (SPEC §4.6 rule 5). Schemas for the reserved namespaces are
-planned for v0.4.
+"Draft" means the schema is published and a server may use the namespace.
+A draft can still change in a later v0.x, with migration notes. "Reserved"
+means the namespace and its sensitivity class are fixed by this registry, and
+**no server may store or return data in it until its schema is published
+here** (SPEC §4.6 rule 5). No `pcp.*` namespace is reserved without a schema
+today.
+
+Each schema has an example under
+[`examples/0.4/profile/`](../examples/0.4/profile/), and one under `invalid/`
+that must fail: a full passport number, a full card number, a door code.
+
+### What goes where
+
+Some facts could sit in two namespaces. Rule 1 below decides, and these are
+the cases the schemas settle:
+
+| Fact | Namespace | Why |
+|---|---|---|
+| Tax residency and tax numbers (as references) | `pcp.residency` | It follows from where a person lives, and it is the more sensitive of the two |
+| Tax payments and their due dates | `pcp.finance` | An obligation like any other |
+| Health insurance | `pcp.health` | Already there in v0.3 |
+| Other insurance | `pcp.finance` (the policy as an obligation), `pcp.home` (the provider of a home policy) | |
+| Family members who live in the home | `pcp.family` | `pcp.home` holds counts only |
+| Custody, guardianship or inheritance arrangements | `pcp.legal` | They are legal matters |
+| Health data of a family member | Nowhere in this person's profile | It is another person's special-category data |
+| Balances and transactions | Nowhere in the profile | They change daily: a connection supplies them (SPEC §6.4) |
 
 ## Tool extension slots (v0.3)
 

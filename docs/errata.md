@@ -34,12 +34,13 @@ Each item has one of these states:
 |---|---|---|---|
 | [E-01](#e-01) | SEC-05, suite | The check can fail because of another process on the test machine | Fixed |
 | [E-02](#e-02) | Suite README, `--only` | A check that cites several ids runs whole | Fixed |
-| [E-03](#e-03) | SPEC §10.3, suite report | One id can have more than one result in a run | Open |
+| [E-03](#e-03) | SPEC §10.3, suite report | One id can have more than one result in a run | Fix proposed |
 | [E-04](#e-04) | SPEC §10.3, suite report | Two kinds of skip read the same | Fixed |
-| [E-05](#e-05) | SPEC §10.3, `docs/conformance.md` | A run does not know which profile it is for | Open |
+| [E-05](#e-05) | SPEC §10.3, `docs/conformance.md` | A run does not know which profile it is for | Fix proposed |
 | [E-06](#e-06) | Suite README, `--allow-writes` | No required tool can remove the suite's test pages | Fixed |
 | [E-07](#e-07) | SPEC §10.3 item 4, suite | A run with `export` set to `false` can look clean | Fixed |
 | [E-08](#e-08) | SPEC §9.1.4 | `device` custody does not say who approves a grant | Moved |
+| [E-09](#e-09) | SPEC §2.2, §2.5 | A client with only the endpoint URL cannot find the context document on a host with many contexts | Moved |
 
 ## Items
 
@@ -75,7 +76,7 @@ report keeps one entry per id with a single status, worst first: fail, warn,
 pass, skip, manual. SPEC §10.3 does not say how a mixed result for one id
 counts toward a claim.
 
-State: Open.
+State: Fix proposed in [#104](https://github.com/pcp-protocol/pcp/pull/104), which adds the rule to SPEC §10.3: one result per id, the first of failed, SHOULD not met, passed, skipped. This changes what counts toward a claim, so it follows the comment period.
 
 ### E-04
 
@@ -101,7 +102,7 @@ choose checks, so a report for a Personal server still lists team-only ids
 as skipped. SPEC §10.3 says a claim covers "every MUST of the profile that
 applies", and nothing says where that list comes from for a run.
 
-State: Open.
+State: Fix proposed in [#104](https://github.com/pcp-protocol/pcp/pull/104). SPEC §10.3 says the list is the Profile column of `docs/conformance.md`, and a report used for a claim names its profile. The suite marks requirements of the other profile as not applicable. This changes what counts toward a claim, so it follows the comment period.
 
 ### E-06
 
@@ -148,3 +149,25 @@ Until that is merged: anyone who declares `device` custody under v0.3 should
 apply the same rule. Without it the declaration does not hold.
 
 State: Moved to [#89](https://github.com/pcp-protocol/pcp/pull/89).
+
+### E-09
+
+**A client with only the endpoint URL cannot find the context document on a
+host with many contexts.** SPEC §2.5 says a client that starts from the MCP
+endpoint URL needs the context document "to show the context's kind, custody
+and features before the person consents". On a single-context server the
+document is at `/.well-known/pcp.json` on the origin. On a multi-context host
+it is at `<context-base>/.well-known/pcp.json` (§2.2), and nothing says how
+to get the context's base URL from its MCP endpoint: §2.2 lets the two be
+the same URL or differ, the root document's template needs a context name
+the client does not have, and the protected resource metadata does not name
+the document. The server names it in its MCP capabilities (§6.6 item 1), but
+those arrive only with a token, after consent.
+
+Until this is settled: a client tries `/.well-known/pcp.json` on the
+endpoint's origin. If that is a root document, it asks the person for the
+context's address, or shows the kind and custody after connecting, from the
+document named in `discovery`. The
+[client guide](connect-a-client.md) says the same.
+
+State: Moved to [#106](https://github.com/pcp-protocol/pcp/pull/106), which has the protected resource metadata name the context document.

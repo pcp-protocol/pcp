@@ -1,11 +1,13 @@
-# PCP v0.3 conformance requirements
+# PCP conformance requirements
 
 Status: normative for the requirements it restates; it adds none. Where this
 file and [`SPEC.md`](../SPEC.md) disagree, `SPEC.md` wins. SPEC §10 says how
 a server claims conformance.
 
 Every MUST and SHOULD of SPEC v0.3 that a server can be held to is listed
-once, with a stable id. The [conformance suite](../conformance/) cites these
+once, with a stable id. Requirements of v0.4 are added as v0.4 is drafted,
+each tagged `v0.4` (see Profile below); until v0.4 is released they are
+proposals, and their ids and wording may still change. The [conformance suite](../conformance/) cites these
 ids in its results, and its coverage check fails if an id marked for the
 suite has no test.
 
@@ -25,6 +27,12 @@ it as a warning.
   an organization controls), `multi` (multi-context hosts), `local`
   (servers on the person's own machine), `routes` (contexts with
   `alternate_endpoints`): the requirement applies when the server uses it.
+- `v0.4`: new in v0.4. A run for v0.3 leaves it out; a run for v0.4
+  (`--pcp-version 0.4`, or a server that announces 0.4) includes it.
+
+A claim is for one profile (SPEC §10.3). Its requirements are the rows marked
+`all`, the rows marked with that profile's letter, and the feature rows the
+context uses.
 
 **Check.** How it is verified:
 
@@ -300,3 +308,45 @@ it as a warning.
 | SEC-12 | MUST | Stored content never appears in instructions, tool descriptions or error messages | 9.6 | all | S+ |
 | SEC-13 | MUST | Connection credentials stored encrypted, never logged, returned or exported | 9.7 | connections | R |
 | SEC-14 | MUST | Overlay and private routes apply TLS and authorization; a network address never identifies a principal | 9.8 | routes | R |
+
+## CONN: Connections (SPEC §2.3, §6.3, §6.4, §6.7, §7.1, §8.5, §9.1.1)
+
+New in v0.4, proposed in pull requests #71 to #77 and #94 and collected by
+issue #41. The section numbers are those of the pull requests. Checks that
+need a connected service skip until a test connection is defined; run them
+with `--connection <id>` against a context that has one, or check by hand.
+
+| Id | Level | Requirement | § | Profile | Check |
+|---|---|---|---|---|---|
+| CONN-01 | MUST | A `personal` context document carries neither `connections` nor `profile_extensions` | 2.3 | all, v0.4 | S |
+| CONN-02 | SHOULD | A `work` context document carries neither | 2.3 | all, v0.4 | S |
+| CONN-03 | MUST | `connection_types`, if present, is identical in the root document and every context document of the host, and does not change when a context adds or removes a connection | 2.3 | all, v0.4 | S+ |
+| CONN-04 | SHOULD | `tools/list` lists a connection's tools even to a token without its scopes | 2.3, 3.5 | connections, v0.4 | S+ |
+| CONN-05 | MUST | No `conn.<id>` scope is shown or granted unless connection `<id>` is present and enabled at consent | 7.1 | all, v0.4 | S+ |
+| CONN-06 | SHOULD | Such a scope is dropped and the rest granted, with `scope` in the token response; `invalid_scope` only when nothing is left; the reason is not revealed | 7.1 | all, v0.4 | S |
+| CONN-07 | MUST | A connection linked or enabled after consent is not reachable under an existing grant or after a refresh | 7.1 | connections, v0.4 | S+ |
+| CONN-08 | MUST | Removing a connection removes its `conn.<id>` scopes from every grant | 7.1 | connections, v0.4 | S+ |
+| CONN-09 | MUST | A connection's id does not change for its life | 6.4 | connections, v0.4 | S+ |
+| CONN-10 | MUST | A new connection never gets an id that a grant of the context still names | 6.4 | connections, v0.4 | R |
+| CONN-11 | MUST | Each connection tool's `title` names its connection's label, and the consent screen names each `conn.<id>` scope by type and label (a person checks the consent screen) | 6.4 | connections, v0.4 | S |
+| CONN-12 | MUST | A restore recreates each archived connection under the same id, without credentials and unusable until authorized | 6.4, 8.7.2 | connections, v0.4 | M |
+| CONN-13 | MUST | A connection that needs the person's action gets `action_required` with `structuredContent.error.connection` | 6.3 | connections, v0.4 | S+ |
+| CONN-14 | MUST | Connection errors carry nothing the source returned | 6.3 | connections, v0.4 | R |
+| CONN-15 | MUST | A source's tool titles, descriptions, parameter descriptions and server instructions are not passed on verbatim | 6.4 | connections, v0.4 | R |
+| CONN-16 | SHOULD | Connection tools have host-written names, titles and descriptions | 6.4 | connections, v0.4 | R |
+| CONN-17 | MUST | Connection tool annotations are the host's own, and results are framed with `kind="connection"` | 6.4, 9.6 | connections, v0.4 | S+ |
+| CONN-18 | SHOULD | A source's destructive tools are off until the person turns them on for that client | 6.4 | connections, v0.4 | M |
+| CONN-19 | MUST | Data kept from connections is covered by the context's `encryption` declaration | 9.1.1 | connections, v0.4 | R |
+| CONN-20 | MUST | Erasure collects and deletes data kept from connections | 8.9.2, 9.1.1 | connections, v0.4 | R |
+| CONN-21 | MUST | `connection_data: "live"` only when nothing fetched is kept after its request | 2.3, 9.1.1 | connections, v0.4 | R |
+| CONN-22 | SHOULD | The management surface says that erasure does not reach the source | 9.1.1 | connections, v0.4 | M |
+| CONN-23 | MUST | Each `connections/<id>.json` validates against `connection.schema.json` | 8.5 | connections, v0.4 | A |
+| CONN-24 | MUST | `settings` holds nothing that grants access to the source (the archive checker checks names only; the rest needs review) | 8.5 | connections, v0.4 | A |
+| CONN-25 | MUST | An importer never treats a restored or imported connection as authorized, and ignores unknown settings | 8.5 | connections, v0.4 | M |
+| CONN-26 | MUST | Each connection declares `live` or `kept`, shown only to callers authorized for it; `connection_data` states the widest case | 6.7, 2.3 | connections, v0.4 | S |
+| CONN-27 | MUST | Kept data that a tool other than the connection's own can return is a page or extension record marked with the connection (`source.connection`) | 6.7 | connections, v0.4 | R |
+| CONN-28 | MUST | Kept pages enter as reference pages (approved, `stale`), never as proposals; a sync changes only pages whose latest change is its own | 6.7 | connections, v0.4 | S+ |
+| CONN-29 | MUST | One audit entry per sync run under `service:sync`, with counts | 6.7 | connections, v0.4 | R |
+| CONN-30 | MUST | Only the controller switches a connection from `live` to `kept`, explicitly, and the switch is audited | 6.7 | connections, v0.4 | M |
+| CONN-31 | MUST | Removing a connection with kept data offers deletion, by default, and says what happens | 6.7 | connections, v0.4 | M |
+| CONN-32 | MUST | A restore recreates every connection as `live` | 6.7 | connections, v0.4 | M |
