@@ -20,7 +20,6 @@ implementation keeps working unchanged.
 
 | Change | Who acts | What to do | State |
 |---|---|---|---|
-| A page that another approved page supersedes is left out of `memory_search` and `context_brief` by default ([#102](https://github.com/pcp-protocol/pcp/pull/102)) | Every server | Apply the `supersedes` relation in retrieval. Refuse a write that adds the relation to a target that is missing or that the caller cannot write. Check pages that already carry the relation, for example from imports: their targets start to be hidden | Proposed, draft |
 | The protected resource metadata names the context document in `pcp_context` ([#106](https://github.com/pcp-protocol/pcp/pull/106), errata E-09) | Every server | Add the member to a document you already serve | Proposed |
 | A grant's scopes can be reduced without a new consent ([#82](https://github.com/pcp-protocol/pcp/pull/82)) | Servers that offer it (SHOULD) | Check scopes on each request against the grant as it stands, not only against the token. Servers with self-contained tokens meet the 5 minute bound as they do for revocation | Merged |
 | A change feed, `memory_changes` ([#93](https://github.com/pcp-protocol/pcp/pull/93)) | Nothing | The tool and its `changes` feature are optional | Merged |
@@ -52,8 +51,6 @@ implementation keeps working unchanged.
 |---|---|---|---|
 | V5: a grant takes effect only once a principal approves it on a device ([#89](https://github.com/pcp-protocol/pcp/pull/89)) | Servers where a host-run authorization server issues tokens the device accepts | Have the device runtime verify every token against the grant the principal approved, or declare `host` custody | Merged |
 | What counts as a principal's device ([#90](https://github.com/pcp-protocol/pcp/pull/90)) | Servers whose device runtime runs on a machine the host operates or rents out | Declare `user` custody if its rules hold, otherwise `host` | Merged |
-| Sealed pages over MCP ([#96](https://github.com/pcp-protocol/pcp/pull/96)) | Nothing for servers that hold no page they cannot read | Servers that hold such pages get one standard shape for them | Proposed, draft |
-| Key distribution between devices ([#98](https://github.com/pcp-protocol/pcp/pull/98)) | Servers that serve sealed pages | See the pull request: it builds on #96 and its note is not written yet | Proposed, draft |
 
 ## Export and import
 
@@ -74,16 +71,16 @@ where it sees something new:
 | Personal contexts no longer list connections or extensions in discovery ([#71](https://github.com/pcp-protocol/pcp/pull/71)) | `connections` and `profile_extensions` are absent | Ask for `conn.<id>` and `profile.<ns>` scopes without the lists, and learn connections from `tools/list` after authorization |
 | `conn` scopes for connections that are not there are dropped ([#72](https://github.com/pcp-protocol/pcp/pull/72)) | A narrower `scope` in the token response than requested | Read `scope` in every token response |
 | Narrowed grants ([#82](https://github.com/pcp-protocol/pcp/pull/82)) | A call that worked now gets `403` with `insufficient_scope` | Handle step-up as before |
-| Superseded pages are left out by default ([#102](https://github.com/pcp-protocol/pcp/pull/102)) | Fewer results | Clients that resolved `supersedes` themselves keep working. Pass `include_superseded` to see them |
-| Sealed pages ([#96](https://github.com/pcp-protocol/pcp/pull/96)) | Pages without a path or a body | Tell the person that some pages are sealed |
 | `pcp_context` in the protected resource metadata ([#106](https://github.com/pcp-protocol/pcp/pull/106)) | A new member | Use it to find the context document before consent |
 
-## Order
+## Moved to v0.5
 
-Two of the changes still open build on each other:
-[#96](https://github.com/pcp-protocol/pcp/pull/96) (sealed pages) comes
-before [#98](https://github.com/pcp-protocol/pcp/pull/98) (key
-distribution). Everything they build on is merged.
+Three proposals are no longer part of v0.4, because nothing runs them
+yet: sealed pages over MCP
+([#96](https://github.com/pcp-protocol/pcp/pull/96)), key distribution
+between devices ([#98](https://github.com/pcp-protocol/pcp/pull/98)) and
+supersession ([#102](https://github.com/pcp-protocol/pcp/pull/102)). A
+v0.3 implementation has nothing to do for them in v0.4.
 
 ## Not yet covered
 
