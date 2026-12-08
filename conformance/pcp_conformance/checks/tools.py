@@ -114,7 +114,13 @@ def tool_list(t, rec):
             schema_problems.append(n)
     rec.expect("TOOL-04", not problems, "; ".join(problems[:8]))
     rec.expect("TOOL-05", not schema_problems, f"inputSchema not a self-contained plain object: {schema_problems}")
-    conns = doc.get("connections") or []
+    conns = list(doc.get("connections") or [])
+    # v0.4 (SPEC §2.3): a personal or work context document does not list its connections, so a
+    # connection tool is also known by the pcp.connection member of its _meta (§6.4 item 5).
+    for x in tools:
+        m = (x.get("_meta") or {}).get("pcp.connection")
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"] not in conns:
+            conns.append(m["id"])
     if conns:
         cbad = [c for c in conns if not re.match(r"^[a-z][a-z0-9]{0,15}$", c) or c in RESERVED]
         ctools = [x for x in tools if x["name"].split("_")[0] in conns]
@@ -231,8 +237,8 @@ def mcp_mechanics(t, rec):
     caps = res.get("capabilities") or {}
     ext = (caps.get("extensions") or {}).get("io.github.pcp-protocol/pcp") or \
           (caps.get("experimental") or {}).get("io.github.pcp-protocol/pcp")
-    rec.expect("TOOL-16", isinstance(ext, dict) and ext.get("pcp_version") == "0.3",
-               "PCP is not declared as io.github.pcp-protocol/pcp with pcp_version 0.3")
+    rec.expect("TOOL-16", isinstance(ext, dict) and ext.get("pcp_version") == t.pcp_version,
+               f"PCP is not declared as io.github.pcp-protocol/pcp with pcp_version {t.pcp_version}")
     instructions = res.get("instructions") or ""
     kind = t.kind() or ""
     rec.expect("TOOL-17", bool(instructions) and kind in instructions.lower(),
