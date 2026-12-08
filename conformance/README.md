@@ -56,13 +56,14 @@ that need more say so and are skipped. Widen it with:
 | `--allow-writes` | Write test pages. Every page lives under `pcp-conformance/<run id>/` (one under `style/`, for the §5.7 default) and carries a unique canary string. **Use a throwaway context** and delete the context afterwards: no required PCP tool deletes pages. If the server offers `erase_request`, that removes them too. |
 | `--allow-load` | Send a burst of bad token requests to check rate limiting (SEC-01). Only against a test deployment. |
 | `--other-endpoint URL` | A second context of the same person, for audience binding (AUTH-25) and separation (CTX-06). With `--allow-writes` the suite writes one canary page into it too, so it must also be a throwaway context. |
-| `--second-token T` or `--second-login NAME`, `--private-partition P` | A second principal and a partition it cannot read, for the team checks. |
+| `--second-token T` or `--second-login NAME`, `--private-partition P` | A second principal and a partition it cannot read, for the team checks. The v0.4 checks of further partitions (`also_in`) use them too, and find the other partitions they need in the two principals' `partition_list` answers: one the first principal can write and the second can read, and, for some checks, one more that the second cannot read. A check that lacks a partition says so and is skipped. |
 | `--delegated-token T` | An agent token acting for a human, for the delegation checks. |
 | `--scan-path DIR` | The server's data directory. Under `user` custody the suite writes a canary and searches every file for it (KEY-05). |
 | `--revocation-wait S` | How long to wait for a revoked grant to stop working (default 300, the SPEC's bound). |
 | `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.3`. Requirements tagged `v0.4` in `docs/conformance.md` run only for `0.4`. v0.4 is still a draft: its requirements are proposals until it is released. |
 | `--connection ID` | A connection present and enabled in the context, for the CONN checks that need one. Without it they look for connection tools in `tools/list` and skip if there are none. |
 | `--connection-hook URL` | A test hook that adds, removes and changes connections during the run, so the CONN checks that need a connection to come and go can run (CONN-07, 08, 09, 13, 17, 28). The reference server offers one in `--test-mode`; see [Connection hook](#connection-hook). |
+| `--changes-hook URL` | A test hook that deletes a page and expires change-feed cursors, for the two change-feed checks that no PCP tool can set up (the `deleted` reason in MEM-33, and MEM-37). The other change-feed checks need only `--allow-writes`. The reference server offers the hook in `--test-mode`; see [Changes hook](#changes-hook). |
 | `--only IDS` | Run only the checks that cite these ids. A check that cites several ids runs whole, so the report can list ids you did not name. |
 | `--profile personal\|team` | The profile the run is for, written into the report. Requirements that belong only to the other profile are marked not applicable. Without it the report uses the server's own claim when it names exactly one profile, else `unspecified`, and says that a claim needs a profile (SPEC §10.3). |
 | `--json` | Print the report to standard output as JSON instead of the readable list. |
@@ -110,17 +111,52 @@ controlled by an organization, and a team one with partitions and review.
 In `--test-mode` it approves authorizations at once for the user named by
 `login_hint`.
 
+The team context has four partitions, so the checks of further partitions
+(`also_in`, SPEC §7.3) have what they need: `default`, `private`, `shared`
+and `vault`. `dana` has every right on all four. `scout` reads and proposes
+on `default`, also writes on `shared`, and has nothing on `private` and
+`vault`. `vault` carries its own `encryption` declaration, the same as the
+context's, for the checks of SPEC §9.1.9.
+
+With `--feature changes` every context declares the `changes` feature and
+offers `memory_changes` (SPEC §5.8). It is off by default: the feature is a
+v0.4 draft, and the 0.3 discovery schema does not accept it yet.
+
 ```bash
 conformance/run-reference.sh .venv/bin/python
 ```
 
-runs the self-check, the suite against all three contexts, the v0.4
-connection checks against the personal context with test connections from
-the [connection hook](#connection-hook), and then the suite against six
-deliberately broken builds of the server (`--break sensitive-leak`,
-`audience`, `origin`, `framing`, `conn-removal`, `conn-leak`), each of which
-must make the suite fail on the requirement it breaks. CI runs the same
-script.
+runs the self-check and the suite against all three contexts. Then come the
+v0.4 checks, each run with `--pcp-version 0.4` and `--only`:
+
+1. the connection checks against the personal context, with test connections
+   from the [connection hook](#connection-hook);
+2. the checks of further partitions (`also_in`) and of a partition's own
+   `encryption` against the team context;
+3. `also_in` in a context without partitions, and a context that does not
+   declare the change feed, against the personal context;
+4. the change-feed checks against a server started with `--feature changes`,
+   once on the personal context (with both hooks) and once on the team
+   context (partitions, review and a second principal).
+
+Last, the suite runs against eleven deliberately broken builds of the server,
+each of which must make it fail on the requirement it breaks:
+
+| `--break` | Violation | Must fail |
+|---|---|---|
+| `sensitive-leak` | Sensitive pages are returned without `memory.sensitive:read` | SCOPE-02 |
+| `audience` | A token for another context is accepted | AUTH-25 |
+| `origin` | A foreign `Origin` is accepted | AUTH-06 |
+| `framing` | Content is returned without `<memory_data>` framing | SEC-10 |
+| `conn-removal` | A removed connection's scopes stay in its grants | CONN-08 |
+| `conn-leak` | A connection error carries what the source returned | CONN-13 |
+| `feed-removals` | The change feed lists no removals | MEM-34 |
+| `feed-leak` | The change feed lists pages the caller cannot read | MEM-30 |
+| `alsoin-write` | `write` on a further partition lets a principal change the page | SCOPE-09 |
+| `alsoin-leak` | A page with `also_in` is readable by every principal | SCOPE-10 |
+| `partition-custody` | A partition declares a party the context's `encryption` does not list | KEY-24 |
+
+CI runs the same script.
 
 ### Connection hook
 
@@ -141,6 +177,24 @@ it wrote. With `--connection-hook`, the CONN checks add their own connections
 under ids made for the run, and remove them when they finish. Another server
 can offer a hook with the same shape to run those checks; it is a test
 interface, not part of PCP.
+
+### Changes hook
+
+No required PCP tool deletes a page, and a cursor expires only with time. In
+`--test-mode` the reference server offers a hook for both:
+
+```
+POST /pcp/<context>/test/changes
+{"op": "delete", "path": "pcp-conformance/<run id>/some-page"}
+```
+
+`delete` removes the page, as a principal would on the management surface,
+so the feed lists a removal with reason `deleted`. `{"op": "expire"}` forgets
+every cursor of the context and the removals kept for them, as when the
+window for removals has passed, so the next call with an old cursor gets
+`cursor_expired`. Both answer `{"ok": true}`. With `--changes-hook` the
+suite deletes only pages it wrote. Another server can offer a hook with the
+same shape; it is a test interface, not part of PCP.
 
 ## In CI
 

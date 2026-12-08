@@ -16,7 +16,7 @@ import os
 from . import __version__, archive, report as reportmod
 from .registry import CHECKS, VERSIONS, Recorder, Skip, load_requirements, self_check
 from .target import Options, Target
-from .checks import discovery, oauth_flow, tools, memory, team, optional, connections  # noqa: F401 (registers checks)
+from .checks import discovery, oauth_flow, tools, memory, team, optional, connections, changes, further  # noqa: F401 (registers checks)
 
 COLORS = {"pass": "32", "fail": "31", "warn": "33", "skip": "90", "manual": "36"}
 
@@ -232,6 +232,9 @@ def main(argv=None):
     r.add_argument("--connection-hook", metavar="URL",
                    help="a test hook that adds, removes and changes connections (CONN checks); the reference "
                         "server offers one in --test-mode at /pcp/<context>/test/connections")
+    r.add_argument("--changes-hook", metavar="URL",
+                   help="a test hook that deletes a page and expires change-feed cursors (MEM-33, MEM-37); the "
+                        "reference server offers one in --test-mode at /pcp/<context>/test/changes")
     r.add_argument("--only", help="comma-separated requirement ids or check names")
     r.add_argument("--insecure", action="store_true", help="do not verify TLS certificates")
     r.add_argument("--timeout", type=int, default=15)
