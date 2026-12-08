@@ -32,24 +32,6 @@
     "connection_id": {
       "$ref": "memory.page.schema.json#/$defs/connection_id"
     },
-    "include_sealed": {
-      "type": "boolean",
-      "default": false,
-      "description": "Return sealed pages as such (SPEC §9.1.10 item 4). Without it a server leaves them out and counts them in sealed_omitted, and memory_read by the id of one answers locked. (proposed in #96, draft)"
-    },
-    "sealed_omitted": {
-      "type": "integer",
-      "minimum": 0,
-      "description": "How many sealed pages, or changes to them, the result left out because the caller did not set include_sealed, or because they cannot be ranked (SPEC §9.1.10 items 4, 6 and 7). (proposed in #96, draft)"
-    },
-    "superseded_by": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "$ref": "#/$defs/path"
-      },
-      "description": "Paths of the pages that supersede this one for the caller. Computed for the answer, never stored in the page (SPEC §5.2.5 item 2). (proposed in #102, draft)"
-    },
     "frontmatter_input": {
       "description": "Frontmatter supplied by a client. title is required; server-stamped keys, including all of review, are ignored (SPEC §5.2.3).",
       "type": "object",
@@ -61,11 +43,6 @@
           "$ref": "memory.page.schema.json#/$defs/page_keys"
         }
       ]
-    },
-    "sealed_frontmatter_write": {
-      "description": "The readable keys a client may set on a sealed page (SPEC §5.2.3, §9.1.10 item 5). Server-stamped keys are ignored. (proposed in #96, draft)",
-      "$ref": "memory.page.schema.json#/$defs/sealed_keys",
-      "unevaluatedProperties": false
     },
     "page_summary": {
       "type": "object",
@@ -131,47 +108,8 @@
             "$ref": "#/$defs/partition_name"
           },
           "description": "The page's further partitions that the caller can read (SPEC §7.3 item 5)."
-        },
-        "superseded_by": {
-          "$ref": "#/$defs/superseded_by"
         }
       }
-    },
-    "sealed_ref": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "scheme",
-        "key_id"
-      ],
-      "description": "The sealed object of a sealed page summary: scheme and key_id, without the ciphertext (SPEC §9.1.10 item 4). (proposed in #96, draft)",
-      "properties": {
-        "scheme": {
-          "$ref": "memory.page.schema.json#/$defs/sealed_scheme"
-        },
-        "key_id": {
-          "$ref": "memory.page.schema.json#/$defs/key_id"
-        }
-      }
-    },
-    "sealed_summary": {
-      "description": "A sealed page in memory_list and memory_changes: its id, its readable keys and sealed without the ciphertext. No path and no title (SPEC §9.1.10 item 4). (proposed in #96, draft)",
-      "$ref": "memory.page.schema.json#/$defs/sealed_keys",
-      "required": [
-        "id",
-        "updated",
-        "sealed"
-      ],
-      "properties": {
-        "sealed": {
-          "$ref": "#/$defs/sealed_ref"
-        },
-        "changed_at": {
-          "$ref": "#/$defs/utc_datetime",
-          "description": "memory_changes only: the instant of the change."
-        }
-      },
-      "unevaluatedProperties": false
     },
     "error": {
       "description": "structuredContent of an isError result (SPEC §6.3).",
@@ -419,11 +357,6 @@
         "include_archived": {
           "type": "boolean",
           "default": false
-        },
-        "include_superseded": {
-          "type": "boolean",
-          "default": false,
-          "description": "Also return superseded pages (SPEC §5.2.5 item 2). (proposed in #102, draft)"
         }
       }
     },
@@ -457,9 +390,6 @@
         },
         "next_cursor": {
           "$ref": "#/$defs/cursor"
-        },
-        "sealed_omitted": {
-          "$ref": "#/$defs/sealed_omitted"
         }
       }
     },
@@ -475,84 +405,34 @@
         "revision": {
           "type": "string",
           "description": "Read a pending revision instead of the approved version (SPEC §5.4)."
-        },
-        "include_sealed": {
-          "$ref": "#/$defs/include_sealed"
         }
       },
-      "description": "Exactly one of path or id (SPEC §6.2). A sealed page is found by id only (SPEC §9.1.10 item 3)."
+      "description": "Exactly one of path or id (SPEC §6.2)."
     },
     "memory_read_output": {
       "type": "object",
-      "description": "A page, or with include_sealed a sealed page: its readable frontmatter and sealed, with no path and no body (SPEC §9.1.10 item 4).",
+      "required": [
+        "path",
+        "frontmatter",
+        "body"
+      ],
       "properties": {
         "path": {
           "$ref": "#/$defs/path"
         },
         "frontmatter": {
-          "type": "object"
+          "$ref": "memory.page.schema.json"
         },
         "body": {
           "type": "string",
           "description": "Markdown, without the frontmatter block."
         },
-        "sealed": {
-          "$ref": "memory.page.schema.json#/$defs/sealed",
-          "description": "The page's ciphertext, for a sealed page. (proposed in #96, draft)"
-        },
         "pending_revisions": {
           "type": "integer",
           "minimum": 0,
           "description": "Proposed revisions of this page the caller may see (SPEC §5.4)."
-        },
-        "superseded_by": {
-          "$ref": "#/$defs/superseded_by"
         }
-      },
-      "oneOf": [
-        {
-          "required": [
-            "path",
-            "frontmatter",
-            "body"
-          ],
-          "properties": {
-            "frontmatter": {
-              "$ref": "memory.page.schema.json"
-            }
-          },
-          "not": {
-            "required": [
-              "sealed"
-            ]
-          }
-        },
-        {
-          "required": [
-            "frontmatter",
-            "sealed"
-          ],
-          "properties": {
-            "frontmatter": {
-              "$ref": "memory.page.schema.json#/$defs/sealed_frontmatter"
-            }
-          },
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "path"
-                ]
-              },
-              {
-                "required": [
-                  "body"
-                ]
-              }
-            ]
-          }
-        }
-      ]
+      }
     },
     "memory_list_input": {
       "type": "object",
@@ -596,14 +476,6 @@
               "rejected"
             ]
           }
-        },
-        "include_superseded": {
-          "type": "boolean",
-          "default": true,
-          "description": "memory_list lists superseded pages unless this is false (SPEC §5.2.5 item 2). (proposed in #102, draft)"
-        },
-        "include_sealed": {
-          "$ref": "#/$defs/include_sealed"
         }
       }
     },
@@ -616,21 +488,11 @@
         "pages": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/page_summary"
-              },
-              {
-                "$ref": "#/$defs/sealed_summary"
-              }
-            ]
+            "$ref": "#/$defs/page_summary"
           }
         },
         "next_cursor": {
           "$ref": "#/$defs/cursor"
-        },
-        "sealed_omitted": {
-          "$ref": "#/$defs/sealed_omitted"
         }
       }
     },
@@ -644,9 +506,6 @@
         },
         "limit": {
           "$ref": "#/$defs/limit"
-        },
-        "include_sealed": {
-          "$ref": "#/$defs/include_sealed"
         }
       }
     },
@@ -667,9 +526,6 @@
                 "$ref": "#/$defs/page_change"
               },
               {
-                "$ref": "#/$defs/sealed_change"
-              },
-              {
                 "$ref": "#/$defs/removal"
               }
             ]
@@ -682,9 +538,6 @@
         "has_more": {
           "type": "boolean",
           "description": "true when more changes are already waiting."
-        },
-        "sealed_omitted": {
-          "$ref": "#/$defs/sealed_omitted"
         }
       }
     },
@@ -703,17 +556,6 @@
           "$ref": "#/$defs/utc_datetime"
         }
       }
-    },
-    "sealed_change": {
-      "description": "A sealed page that changed, with include_sealed (SPEC §9.1.10 item 7). (proposed in #96, draft)",
-      "allOf": [
-        {
-          "$ref": "#/$defs/sealed_summary"
-        }
-      ],
-      "required": [
-        "changed_at"
-      ]
     },
     "removal": {
       "type": "object",
@@ -748,42 +590,31 @@
     },
     "memory_write_input": {
       "type": "object",
+      "required": [
+        "path",
+        "body"
+      ],
       "properties": {
         "path": {
           "$ref": "#/$defs/path"
-        },
-        "id": {
-          "type": "string",
-          "description": "With sealed: the id of the sealed page to replace. Absent creates one (SPEC §9.1.10 item 5). (proposed in #96, draft)"
         },
         "body": {
           "type": "string",
           "description": "Markdown. If it starts with a YAML frontmatter block and frontmatter is absent, the server parses that block as the frontmatter (SPEC §5.2.2)."
         },
         "frontmatter": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/frontmatter_input"
-            },
-            {
-              "$ref": "#/$defs/sealed_frontmatter_write"
-            }
-          ]
+          "$ref": "#/$defs/frontmatter_input"
         },
         "expected_updated": {
           "$ref": "#/$defs/utc_datetime",
           "description": "Optimistic concurrency: fail with conflict unless the page's updated equals this."
-        },
-        "sealed": {
-          "$ref": "memory.page.schema.json#/$defs/sealed",
-          "description": "A sealed page, in place of path, body and content keys. The server stores it without reading it (SPEC §9.1.10 item 5). (proposed in #96, draft)"
         }
-      },
-      "description": "Either path and body, or sealed: a write that carries sealed together with a path, a body or a content key, or one with neither, fails with invalid_input (SPEC §6.2, §9.1.10 item 5). The schema leaves both forms open, since an inputSchema has no top-level combinators."
+      }
     },
     "memory_write_output": {
       "type": "object",
       "required": [
+        "path",
         "applied"
       ],
       "properties": {
@@ -810,59 +641,35 @@
           "type": "string",
           "description": "Proposal id, when applied is false."
         }
-      },
-      "anyOf": [
-        {
-          "required": [
-            "path"
-          ]
-        },
-        {
-          "required": [
-            "id"
-          ]
-        }
-      ],
-      "description": "path for a page, id for a sealed page (SPEC §9.1.10 item 5)."
+      }
     },
     "memory_propose_input": {
       "type": "object",
+      "required": [
+        "path",
+        "body"
+      ],
       "properties": {
         "path": {
           "$ref": "#/$defs/path"
-        },
-        "id": {
-          "type": "string",
-          "description": "With sealed: the id of the sealed page to replace. Absent creates one (SPEC §9.1.10 item 5). (proposed in #96, draft)"
         },
         "body": {
           "type": "string"
         },
         "frontmatter": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/frontmatter_input"
-            },
-            {
-              "$ref": "#/$defs/sealed_frontmatter_write"
-            }
-          ]
+          "$ref": "#/$defs/frontmatter_input"
         },
         "note": {
           "type": "string",
           "maxLength": 2000,
           "description": "Why the change is proposed, for the reviewer."
-        },
-        "sealed": {
-          "$ref": "memory.page.schema.json#/$defs/sealed",
-          "description": "A sealed page, in place of path, body and content keys. The server stores it without reading it (SPEC §9.1.10 item 5). (proposed in #96, draft)"
         }
-      },
-      "description": "Either path and body, or sealed, as for memory_write (SPEC §5.4, §9.1.10 item 5)."
+      }
     },
     "memory_propose_output": {
       "type": "object",
       "required": [
+        "path",
         "revision",
         "review_state",
         "target_exists"
@@ -870,9 +677,6 @@
       "properties": {
         "path": {
           "$ref": "#/$defs/path"
-        },
-        "id": {
-          "type": "string"
         },
         "revision": {
           "type": "string"
@@ -884,20 +688,7 @@
           "type": "boolean",
           "description": "true when the proposal would change an existing approved page."
         }
-      },
-      "anyOf": [
-        {
-          "required": [
-            "path"
-          ]
-        },
-        {
-          "required": [
-            "id"
-          ]
-        }
-      ],
-      "description": "path for a page, id for a sealed page (SPEC §9.1.10 item 5)."
+      }
     },
     "review_list_input": {
       "type": "object",
@@ -1089,11 +880,6 @@
           "type": "integer",
           "minimum": 200,
           "maximum": 50000
-        },
-        "include_superseded": {
-          "type": "boolean",
-          "default": false,
-          "description": "Also include superseded pages (SPEC §5.2.5 item 2). (proposed in #102, draft)"
         }
       }
     },
@@ -1153,7 +939,7 @@
         },
         "omitted": {
           "type": "array",
-          "description": "Parts left out because the token's scopes do not cover them, for example profile.core or memory, a locked part, or sealed:<partition> for a partition whose sealed pages were left out (SPEC §9.1.10 item 6).",
+          "description": "Parts left out because the token's scopes do not cover them, for example profile.core or memory, or because they are locked (SPEC §9.1.5 item 2).",
           "items": {
             "type": "string"
           }
@@ -1330,339 +1116,6 @@
         "receipt": {
           "$ref": "erasure.receipt.schema.json",
           "description": "For a real run: the receipt."
-        }
-      }
-    },
-    "device_id": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{43}$",
-      "description": "The JWK thumbprint (RFC 7638, SHA-256, base64url) of a device's signing key (SPEC §9.1.11 item 1). (proposed in #98, draft)"
-    },
-    "device_jwk": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "kty",
-        "crv",
-        "x",
-        "y",
-        "use"
-      ],
-      "description": "A device public key: P-256, for receiving wrapped copies (enc) or signing (sig). Never the private part (SPEC §9.1.11 item 1). (proposed in #98, draft)",
-      "properties": {
-        "kty": {
-          "const": "EC"
-        },
-        "crv": {
-          "const": "P-256"
-        },
-        "x": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{43}$"
-        },
-        "y": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{43}$"
-        },
-        "use": {
-          "enum": [
-            "enc",
-            "sig"
-          ]
-        },
-        "kid": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "alg": {
-          "enum": [
-            "ES256",
-            "ECDH-ES+A256KW"
-          ]
-        }
-      }
-    },
-    "device_keys": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "keys"
-      ],
-      "description": "A device's public keys as a JWK set (RFC 7517): one enc key and one sig key (SPEC §9.1.11 item 1). (proposed in #98, draft)",
-      "properties": {
-        "keys": {
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
-          "items": {
-            "$ref": "#/$defs/device_jwk"
-          },
-          "allOf": [
-            {
-              "contains": {
-                "properties": {
-                  "use": {
-                    "const": "enc"
-                  }
-                }
-              }
-            },
-            {
-              "contains": {
-                "properties": {
-                  "use": {
-                    "const": "sig"
-                  }
-                }
-              }
-            }
-          ]
-        }
-      }
-    },
-    "jws_compact": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
-      "description": "A JWS compact serialization (RFC 7515). (proposed in #98, draft)"
-    },
-    "device_record": {
-      "type": "object",
-      "required": [
-        "principal",
-        "device_id",
-        "keys"
-      ],
-      "description": "A registered device (SPEC §9.1.11 item 1). A claim until a device verifies it (item 4). (proposed in #98, draft)",
-      "properties": {
-        "principal": {
-          "$ref": "#/$defs/principal"
-        },
-        "device_id": {
-          "$ref": "#/$defs/device_id"
-        },
-        "keys": {
-          "$ref": "#/$defs/device_keys"
-        },
-        "vouch": {
-          "$ref": "#/$defs/jws_compact",
-          "description": "ES256 signature by another device of the same principal over {principal, device_id, keys, iat} (SPEC §9.1.11 item 3)."
-        }
-      }
-    },
-    "wrapped_copy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "device_id",
-        "copy"
-      ],
-      "description": "A key copy wrapped for one device: a JWS (ES256, kid the signer's device_id) over a JWE (ECDH-ES+A256KW, A256GCM, kid the recipient's device_id) (SPEC §9.1.11 item 6). (proposed in #98, draft)",
-      "properties": {
-        "device_id": {
-          "$ref": "#/$defs/device_id",
-          "description": "The recipient device."
-        },
-        "copy": {
-          "$ref": "#/$defs/jws_compact"
-        }
-      }
-    },
-    "device_register_input": {
-      "type": "object",
-      "required": [
-        "device_id",
-        "keys"
-      ],
-      "description": "Adds a device for the calling principal (SPEC §9.1.11 item 2). (proposed in #98, draft)",
-      "properties": {
-        "device_id": {
-          "$ref": "#/$defs/device_id"
-        },
-        "keys": {
-          "$ref": "#/$defs/device_keys"
-        },
-        "vouch": {
-          "$ref": "#/$defs/jws_compact"
-        }
-      }
-    },
-    "device_register_output": {
-      "$ref": "#/$defs/device_record"
-    },
-    "device_remove_input": {
-      "type": "object",
-      "required": [
-        "device_id"
-      ],
-      "description": "Removes a device of the caller, or for the controller any device. Its wrapped copies are deleted and the keys it held become rotation_due (SPEC §9.1.11 item 2). (proposed in #98, draft)",
-      "properties": {
-        "device_id": {
-          "$ref": "#/$defs/device_id"
-        }
-      }
-    },
-    "device_remove_output": {
-      "type": "object",
-      "required": [
-        "device_id"
-      ],
-      "properties": {
-        "device_id": {
-          "$ref": "#/$defs/device_id"
-        }
-      },
-      "description": "(proposed in #98, draft)"
-    },
-    "key_list_input": {
-      "type": "object",
-      "description": "Keys of a partition, or without partition the context keys (SPEC §9.1.11 item 5). (proposed in #98, draft)",
-      "properties": {
-        "partition": {
-          "$ref": "#/$defs/partition_name"
-        }
-      }
-    },
-    "key_list_output": {
-      "type": "object",
-      "required": [
-        "keys"
-      ],
-      "description": "Never a key. Wrapped copies only for the caller's own devices (SPEC §9.1.11 item 5). (proposed in #98, draft)",
-      "properties": {
-        "keys": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "key_id",
-              "state",
-              "recipients"
-            ],
-            "properties": {
-              "key_id": {
-                "$ref": "memory.page.schema.json#/$defs/key_id"
-              },
-              "state": {
-                "enum": [
-                  "current",
-                  "rotation_due",
-                  "retiring"
-                ]
-              },
-              "page_count": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "Sealed pages under the key."
-              },
-              "recipients": {
-                "type": "array",
-                "items": {
-                  "allOf": [
-                    {
-                      "$ref": "#/$defs/device_record"
-                    }
-                  ],
-                  "required": [
-                    "wrapped"
-                  ],
-                  "properties": {
-                    "wrapped": {
-                      "type": "boolean",
-                      "description": "Whether a copy exists for this device."
-                    },
-                    "wrapped_by": {
-                      "$ref": "#/$defs/device_id",
-                      "description": "The device that signed the copy."
-                    },
-                    "copy": {
-                      "$ref": "#/$defs/jws_compact",
-                      "description": "The wrapped copy, only for the caller's own devices."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "key_wrap_input": {
-      "type": "object",
-      "required": [
-        "key_id",
-        "copies"
-      ],
-      "description": "Stores wrapped copies of a current or retiring key (SPEC §9.1.11 item 6). (proposed in #98, draft)",
-      "properties": {
-        "partition": {
-          "$ref": "#/$defs/partition_name"
-        },
-        "key_id": {
-          "$ref": "memory.page.schema.json#/$defs/key_id"
-        },
-        "copies": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/wrapped_copy"
-          }
-        }
-      }
-    },
-    "key_wrap_output": {
-      "type": "object",
-      "required": [
-        "key_id",
-        "stored"
-      ],
-      "description": "(proposed in #98, draft)",
-      "properties": {
-        "key_id": {
-          "$ref": "memory.page.schema.json#/$defs/key_id"
-        },
-        "stored": {
-          "type": "integer",
-          "minimum": 0
-        }
-      }
-    },
-    "key_rotate_input": {
-      "type": "object",
-      "required": [
-        "key_id",
-        "copies"
-      ],
-      "description": "Makes a new key current for a partition, or for the context. At least one copy is for the caller's own device; the old key becomes retiring (SPEC §9.1.11 item 7). (proposed in #98, draft)",
-      "properties": {
-        "partition": {
-          "$ref": "#/$defs/partition_name"
-        },
-        "key_id": {
-          "$ref": "memory.page.schema.json#/$defs/key_id",
-          "description": "The new key's id, chosen by the device and unique in the context."
-        },
-        "copies": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/wrapped_copy"
-          }
-        }
-      }
-    },
-    "key_rotate_output": {
-      "type": "object",
-      "required": [
-        "key_id"
-      ],
-      "description": "(proposed in #98, draft)",
-      "properties": {
-        "key_id": {
-          "$ref": "memory.page.schema.json#/$defs/key_id"
-        },
-        "retiring": {
-          "$ref": "memory.page.schema.json#/$defs/key_id",
-          "description": "The key that became retiring, if there was one."
         }
       }
     }

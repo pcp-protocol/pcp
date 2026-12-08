@@ -12,11 +12,7 @@
       ],
       "lifecycle": "active",
       "snippet": "Goggles on in the wet lab.",
-      "score": 0.82,
-      "superseded_by": [
-        "operations/lab-safety-2027"
-      ]
+      "score": 0.82
     }
-  ],
-  "sealed_omitted": 1
+  ]
 }

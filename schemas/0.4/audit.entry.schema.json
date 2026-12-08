@@ -113,7 +113,7 @@
     },
     "object_ids": {
       "type": "array",
-      "description": "Opaque ids (page id, grant id, device_id, key_id) of the objects touched. Never paths.",
+      "description": "Opaque ids (page id, grant id) of the objects touched. Never paths.",
       "maxItems": 100,
       "items": {
         "type": "string",
@@ -237,33 +237,6 @@
           "categories": {
             "contains": {
               "const": "grant"
-            }
-          }
-        }
-      }
-    },
-    {
-      "description": "Registering and removing devices, adding wrapped key copies and rotating keys, with the key category and ids only (SPEC §9.1.11 item 8). (proposed in #98, draft)",
-      "if": {
-        "properties": {
-          "action": {
-            "enum": [
-              "device_register",
-              "device_remove",
-              "key_wrap",
-              "key_rotate"
-            ]
-          }
-        },
-        "required": [
-          "action"
-        ]
-      },
-      "then": {
-        "properties": {
-          "categories": {
-            "contains": {
-              "const": "key"
             }
           }
         }

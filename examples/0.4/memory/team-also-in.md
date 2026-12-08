@@ -19,8 +19,5 @@ x_import:
   at: 2026-11-20T09:00:00Z
   also_in:
     - visitors
-  relations:
-    - rel: supersedes
-      target: handbook/old-rules
 ---
 1. Goggles on in the wet lab.

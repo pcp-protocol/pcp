@@ -276,26 +276,6 @@
     "partition_encryption": {
       "description": "A partition's own declaration (SPEC §2.4, §9.1.9), returned to authenticated callers by partition_list and context_brief and kept in context.json. Same fields and rules as the context's, with partition for context. Public discovery never carries it.",
       "$ref": "#/$defs/encryption_fields",
-      "properties": {
-        "sealed_schemes": {
-          "type": "array",
-          "description": "Sealed page schemes the partition accepts (SPEC §9.1.10 item 2). Always includes jwe. Absent means [\"jwe\"]. (proposed in #96, draft)",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "$ref": "memory.page.schema.json#/$defs/sealed_scheme"
-          },
-          "contains": {
-            "const": "jwe"
-          }
-        },
-        "read_at": {
-          "type": "string",
-          "format": "uri",
-          "pattern": "^https://",
-          "description": "URL of a PCP context document whose runtime holds the partition's key and serves its pages, so a client that meets sealed pages can tell the person where to read them. Returned only to callers that can access the partition (SPEC §9.1.10 item 8). (proposed in #96, draft)"
-        }
-      },
       "unevaluatedProperties": false
     },
     "encryption_fields": {

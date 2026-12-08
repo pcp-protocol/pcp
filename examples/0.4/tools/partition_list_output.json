@@ -21,11 +21,7 @@
         "readable_by": [
           "principals"
         ],
-        "e2e": true,
-        "sealed_schemes": [
-          "jwe"
-        ],
-        "read_at": "https://ines.example/.well-known/pcp.json"
+        "e2e": true
       }
     },
     {

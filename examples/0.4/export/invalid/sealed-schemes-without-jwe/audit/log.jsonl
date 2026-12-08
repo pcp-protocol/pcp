@@ -1,3 +1,0 @@
-{"id":"e-1","at":"2026-11-30T04:00:00Z","principal":"service:sync","channel":"system","action":"connection.sync","categories":["conn.notion","memory"],"partitions":["research"],"outcome":"ok","counts":{"written":1,"deleted":0}}
-{"id":"e-2","at":"2026-12-01T10:00:00Z","principal":"human:ines","client":"claude-code","grant":"g-41","channel":"mcp","action":"memory_write","categories":["memory"],"outcome":"ok","object_ids":["pg-default-17"]}
-{"id":"e-3","at":"2026-12-01T10:05:00Z","principal":"human:ines","channel":"management","action":"grant.narrow","categories":["grant"],"grant":"g-52","outcome":"ok","object_ids":["g-52"]}
