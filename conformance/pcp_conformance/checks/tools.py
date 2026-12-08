@@ -7,7 +7,7 @@ from ..registry import Skip, check
 
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 RESERVED = {"profile", "memory", "context", "review", "partition", "audit", "export", "erase", "doc", "handoff"}
-STANDARD = {"profile_get", "profile_update", "memory_search", "memory_read", "memory_list", "memory_write",
+STANDARD = {"profile_get", "profile_update", "memory_search", "memory_read", "memory_list", "memory_changes", "memory_write",
             "memory_propose", "review_list", "review_resolve", "partition_list", "context_brief", "audit_list",
             "export_create", "erase_request"}
 

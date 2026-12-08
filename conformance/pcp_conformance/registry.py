@@ -57,7 +57,7 @@ def load_requirements(path=REQUIREMENTS_DOC):
 
 CHECKS = []
 STANDARD_TOOLS = (
-    "profile_get", "profile_update", "memory_search", "memory_read", "memory_list",
+    "profile_get", "profile_update", "memory_search", "memory_read", "memory_list", "memory_changes",
     "memory_write", "memory_propose", "review_list", "review_resolve", "partition_list",
     "context_brief", "audit_list", "export_create", "erase_request",
 )
