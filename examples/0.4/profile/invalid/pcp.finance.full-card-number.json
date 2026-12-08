@@ -1,0 +1,10 @@
+{
+  "pcp_version": "0.4",
+  "accounts": [
+    {
+      "alias": "Card",
+      "kind": "credit_card",
+      "last4": "4111111111111111"
+    }
+  ]
+}

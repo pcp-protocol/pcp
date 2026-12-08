@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcp-protocol.github.io/pcp/schemas/0.4/pcp.legal.schema.json",
+  "title": "PCP Extension: pcp.legal",
+  "description": "Legal matters the person is part of, contracts of record, and the lawyers who act for them. Requires scope profile.legal:read|write. It holds what an assistant needs to keep track of dates and to know whom to ask; it never holds legal advice, the text of a document, or anything said under privilege. Those stay with the lawyer, or in memory if the person puts them there.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "pcp_version": {
+      "enum": [
+        "0.4"
+      ],
+      "description": "The PCP version the document was written for."
+    },
+    "matters": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A short name for the matter."
+          },
+          "kind": {
+            "enum": [
+              "dispute",
+              "employment",
+              "family",
+              "immigration",
+              "property",
+              "business",
+              "estate",
+              "tax",
+              "criminal",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "on_hold",
+              "closed"
+            ]
+          },
+          "jurisdiction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where the matter is handled: a country code, a state or a court."
+          },
+          "role": {
+            "enum": [
+              "claimant",
+              "respondent",
+              "applicant",
+              "party",
+              "witness",
+              "other"
+            ]
+          },
+          "opened": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "When the matter started. A calendar date, YYYY-MM-DD."
+          },
+          "closed": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "When the matter ended. A calendar date, YYYY-MM-DD."
+          },
+          "key_dates": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "label"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "The date. A calendar date, YYYY-MM-DD."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "What happens then: a hearing, a filing deadline."
+                }
+              }
+            }
+          },
+          "counsel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name of the entry in representatives that handles this matter."
+          },
+          "case_reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "The court's or the firm's reference for the matter. A reference only: an alias or the last few characters, never the full identifier."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A short name for the contract."
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What kind of contract it is, for example lease, employment or service."
+          },
+          "counterparty": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The other party."
+          },
+          "signed": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "When it was signed. A calendar date, YYYY-MM-DD."
+          },
+          "starts": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day it applies. A calendar date, YYYY-MM-DD."
+          },
+          "ends": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day it applies. Absent when it has no end. A calendar date, YYYY-MM-DD."
+          },
+          "renewal": {
+            "enum": [
+              "none",
+              "automatic",
+              "by_agreement"
+            ]
+          },
+          "notice_by": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day to give notice before the next renewal or end. A calendar date, YYYY-MM-DD."
+          },
+          "kept_at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where the signed copy is kept: a folder, a service, an office. Not the document itself."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      },
+      "description": "Contracts the person wants an assistant to know about. The record is a pointer, not the contract."
+    },
+    "representatives": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The lawyer's or the firm's name."
+          },
+          "firm": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "area": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What they handle, for example immigration or tax."
+          },
+          "jurisdiction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Where they are admitted or act."
+          },
+          "contact": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "How to reach them: a phone number, an email address or a URL."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      },
+      "description": "Lawyers, notaries and others who act for the person."
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Short free text. Longer narrative belongs in memory, not the profile."
+    },
+    "updated": {
+      "type": "string",
+      "description": "RFC 3339 date-time in UTC.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+    }
+  }
+}

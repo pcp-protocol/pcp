@@ -13,6 +13,11 @@ _DATA = pathlib.Path(__file__).resolve().parent / "data"
 ROOT = _DATA if _DATA.is_dir() else pathlib.Path(__file__).resolve().parents[2]
 REQUIREMENTS_DOC = ROOT / "docs" / "conformance.md"
 
+# The PCP versions the suite knows. A requirement tagged `v0.4` in its profile
+# cell is new in v0.4; a run for v0.3 leaves it out.
+VERSIONS = ("0.3", "0.4")
+DEFAULT_VERSION = "0.3"
+
 ROW = re.compile(r"^\|\s*([A-Z]+-\d+)\s*\|\s*(MUST|SHOULD)\s*\|(.*?)\|\s*([\d., ]+)\s*\|\s*([^|]+?)\s*\|\s*([A-Z+]+)\s*\|\s*$")
 
 
@@ -20,10 +25,22 @@ class Requirement:
     def __init__(self, rid, level, text, section, profile, check):
         self.id, self.level, self.text = rid, level, text.strip()
         self.section, self.profile, self.check = section.strip(), profile, check
+        tags = [x.strip() for x in profile.split(",")]
+        self.since = next((x[1:] for x in tags if re.fullmatch(r"v\d+\.\d+", x)), "0.3")
+        # The profile cell without its version tag: "P, v0.4" is "P".
+        self.base_profile = ", ".join(x for x in tags if not re.fullmatch(r"v\d+\.\d+", x))
+
+    def applies(self, version):
+        """True when the requirement is part of this PCP version."""
+        return _vkey(self.since) <= _vkey(version)
 
     @property
     def suite(self):
         return self.check in ("S", "S+")
+
+
+def _vkey(v):
+    return tuple(int(x) for x in v.split("."))
 
 
 def load_requirements(path=REQUIREMENTS_DOC):
@@ -40,7 +57,7 @@ def load_requirements(path=REQUIREMENTS_DOC):
 
 CHECKS = []
 STANDARD_TOOLS = (
-    "profile_get", "profile_update", "memory_search", "memory_read", "memory_list",
+    "profile_get", "profile_update", "memory_search", "memory_read", "memory_list", "memory_changes",
     "memory_write", "memory_propose", "review_list", "review_resolve", "partition_list",
     "context_brief", "audit_list", "export_create", "erase_request",
 )
@@ -83,12 +100,15 @@ class Recorder:
 
     STATUSES = ("pass", "fail", "warn", "skip", "manual")
 
-    def __init__(self, reqs, check_name):
+    def __init__(self, reqs, check_name, version=DEFAULT_VERSION):
         self.reqs, self.check_name, self.findings = reqs, check_name, []
+        self.version = version
 
     def _add(self, rid, status, message, skip_kind=None):
         if rid not in self.reqs:
             raise KeyError(f"{self.check_name} cites unknown requirement {rid}")
+        if not self.reqs[rid].applies(self.version):
+            return  # not part of the version this run is for
         if status == "fail" and self.reqs[rid].level == "SHOULD":
             status = "warn"
         self.findings.append(Finding(rid, status, message, skip_kind))

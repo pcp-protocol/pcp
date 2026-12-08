@@ -1,11 +1,13 @@
-# PCP v0.3 conformance requirements
+# PCP conformance requirements
 
 Status: normative for the requirements it restates; it adds none. Where this
 file and [`SPEC.md`](../SPEC.md) disagree, `SPEC.md` wins. SPEC §10 says how
 a server claims conformance.
 
 Every MUST and SHOULD of SPEC v0.3 that a server can be held to is listed
-once, with a stable id. The [conformance suite](../conformance/) cites these
+once, with a stable id. Requirements of v0.4 are added as v0.4 is drafted,
+each tagged `v0.4` (see Profile below); until v0.4 is released they are
+proposals, and their ids and wording may still change. The [conformance suite](../conformance/) cites these
 ids in its results, and its coverage check fails if an id marked for the
 suite has no test.
 
@@ -19,12 +21,18 @@ it as a warning.
 
 - `all`: Personal and Team.
 - `P`: Personal only. `T`: Team only.
-- A feature name (`partitions`, `review`, `delegation`), an optional tool
+- A feature name (`partitions`, `review`, `delegation`, `changes`), an optional tool
   (`export_create`, `erase_request`, `review_resolve`), `extensions`,
   `connections`, `user`, `device` (the custody declared), `org` (contexts
   an organization controls), `multi` (multi-context hosts), `local`
   (servers on the person's own machine), `routes` (contexts with
   `alternate_endpoints`): the requirement applies when the server uses it.
+- `v0.4`: new in v0.4. A run for v0.3 leaves it out; a run for v0.4
+  (`--pcp-version 0.4`, or a server that announces 0.4) includes it.
+
+A claim is for one profile (SPEC §10.3). Its requirements are the rows marked
+`all`, the rows marked with that profile's letter, and the feature rows the
+context uses.
 
 **Check.** How it is verified:
 
@@ -149,6 +157,23 @@ it as a warning.
 | MEM-20 | MUST | No persistent derived structure readable outside `readable_by` | 5.5, 9.1 | all | R |
 | MEM-21 | MUST | A page created under `style/` without `sensitivity` is stored as sensitive, with `sensitivity: sensitive` in its frontmatter | 5.7 | all | S+ |
 | MEM-22 | MUST | Creating a new sensitive page needs only `memory:write` (or `memory:propose`) | 5.2.2 | all | S+ |
+| MEM-23 | MUST | When a page moves to a partition that its `also_in` lists, that name leaves `also_in` and the other names stay | 5.3 | partitions, v0.4 | S+ |
+| MEM-24 | MUST | A page the caller reads through a further partition is one result: retrieval finds and counts it once and never returns it twice | 5.5, 7.3 | partitions, v0.4 | S+ |
+| MEM-25 | MUST | Every `memory_changes` result carries `changes`, `next_cursor` and `has_more` | 5.8, 6.2 | changes, v0.4 | S |
+| MEM-26 | MUST | A call without a cursor starts from the start: it lists the pages the caller can read | 5.8 | changes, v0.4 | S+ |
+| MEM-27 | MUST | A cursor carries no content | 5.8, 9.1.1 | changes, v0.4 | S+ |
+| MEM-28 | MUST | Changes are listed in the order the server committed them, and following `next_cursor` skips none | 5.8 | changes, v0.4 | S+ |
+| MEM-29 | MUST | A changed page appears with the summary `memory_list` returns for it, and with `changed_at` | 5.8 | changes, v0.4 | S+ |
+| MEM-30 | MUST | The feed shows changes only to pages the caller can read with the token it holds now: partition access and sensitivity apply as in retrieval | 5.8, 5.5 | changes, v0.4 | S+ |
+| MEM-31 | MUST | The feed lists `stale` and `archived` pages, with their `lifecycle` | 5.8 | changes, v0.4 | S+ |
+| MEM-32 | MUST | The feed lists no proposed or rejected revision; a page appears when a change to it is approved | 5.8 | changes, review, v0.4 | S+ |
+| MEM-33 | MUST | A page that was deleted, erased or is past `expires` is listed as a removal with reason `deleted`, `erased` or `expired` | 5.8, 8.10 | changes, v0.4 | S+ |
+| MEM-34 | MUST | A page the caller could read and can no longer read (moved to another partition, made sensitive, access or grant narrowed) is listed as a removal with reason `deleted` | 5.8, 5.3 | changes, v0.4 | S+ |
+| MEM-35 | MUST | A removal carries the page's `id`, the last `partition` the caller could read it in, `changed_at` and a `reason`, and never the path, the title or anything else of the page | 5.8 | changes, v0.4 | S+ |
+| MEM-36 | MUST | No removal is listed for a page the caller could not read at some point after the position its cursor marks | 5.8 | changes, v0.4 | S+ |
+| MEM-37 | MUST | A cursor older than the window for removals, or one the server can no longer honor, gets `cursor_expired` | 5.8, 6.3 | changes, v0.4 | S+ |
+| MEM-38 | SHOULD | Removals are kept for a documented window, RECOMMENDED 30 days | 5.8 | changes, v0.4 | R |
+| MEM-39 | MUST | The feed covers pages only: profile documents, extension data and audit entries are not in it | 5.8 | changes, v0.4 | S+ |
 
 ## TOOL: Tool surface and MCP mechanics (SPEC §6)
 
@@ -174,6 +199,7 @@ it as a warning.
 | TOOL-18 | MUST | `erase_request` defaults to a dry run, is annotated destructive, and offers only `subject` and `pages` | 8.9.4 | erase_request | S |
 | TOOL-19 | MUST | `export_create` bundles only what the token can read and returns a status and download link | 8.1 | export_create | S+ |
 | TOOL-20 | MUST | Only the controller, or a role it appointed for erasure, can use `erase_request` | 8.9.4 | erase_request | M |
+| TOOL-21 | MUST | `memory_changes` is listed when the context declares the `changes` feature | 1.4, 6.2 | changes, v0.4 | S |
 
 ## SCOPE: Scopes, partitions and delegation (SPEC §7.1 to §7.4)
 
@@ -186,6 +212,20 @@ it as a warning.
 | SCOPE-05 | MUST | The access list is enforced in the data query itself | 7.3 | partitions | R |
 | SCOPE-06 | MUST | Delegated reads use the intersection of the agent's and the human's access; delegation is decided from the token | 7.4 | delegation | S+ |
 | SCOPE-07 | MUST | Delegated writes are stamped with `source.principal` and `source.on_behalf_of`, and their audit entries carry both | 7.4 | delegation | S+ |
+| SCOPE-08 | MUST | A principal with `read` on a partition in a page's `also_in` can read the page as if it held `read` on the owner partition: `memory_read`, `memory_search` and `memory_list` return it | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-09 | MUST | `propose`, `write` and `review` on a page are decided by its owner partition alone: a right on a further partition never lets a principal change the page | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-10 | MUST | `also_in` opens a page to no one else: a principal with `read` on neither the owner partition nor a partition the page lists cannot read, find or list it | 5.3, 7.3 | partitions, v0.4 | S+ |
+| SCOPE-11 | MUST | Adding a partition to `also_in` needs `write` on the owner partition and on the partition added, and removing one needs `write` on the owner partition; without them the write fails with `forbidden` | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-12 | MUST | An `also_in` that names the owner partition, repeats a name, or names a partition that does not exist or that the caller cannot read is rejected with `invalid_input`, with the same message in every case, and is never dropped silently | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-13 | MUST | `also_in` in a context without the `partitions` feature is rejected with `invalid_input`, never dropped silently | 7.3 | all, v0.4 | S+ |
+| SCOPE-14 | MUST | An update without `also_in` keeps the stored list; an empty array clears it | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-15 | MUST | An update with `also_in` changes only the names the caller can read; stored names it cannot read are kept | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-16 | MUST | A page is returned with its `partition`, and with only those names in `also_in` that the caller can read | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-17 | MUST | A partition filter (`partitions` in `memory_search`, `partition` in `memory_list`) matches a page by its owner partition, or by a further partition the caller can read | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-18 | MUST | A change to `also_in` goes through review where the owner partition needs it, and takes effect when it is approved | 7.3 | partitions, review, v0.4 | R |
+| SCOPE-19 | MUST | Deleting a partition removes its name from every `also_in` | 7.3 | partitions, v0.4 | M |
+| SCOPE-20 | MUST | When a principal loses access to a further partition, the pages it read only through that partition leave its reach at once | 7.3 | partitions, v0.4 | M |
+| SCOPE-21 | MUST | A page is never copied into a further partition's store to serve it; its indexes, embeddings and caches are content of the owner partition | 7.3, 5.5 | partitions, v0.4 | R |
 
 ## AUD: Grants and audit (SPEC §7.5)
 
@@ -197,6 +237,7 @@ it as a warning.
 | AUD-04 | MUST | Entries never contain page bodies, titles, paths, queries, profile values or unkeyed hashes of them | 7.5 | all | S+ |
 | AUD-05 | MUST | An entry for every tool call (failed ones too), management action, review resolution, access-list change, grant change, principal change and key change | 7.5 | all | S+ |
 | AUD-06 | MUST | `audit_list` to a non-controller removes categories, partitions and object ids the caller cannot read | 7.5 | all | S+ |
+| AUD-07 | MUST | A change to a page's `also_in` is audited with the categories `memory` and `partition` | 7.3 | partitions, v0.4 | S+ |
 
 ## EXP: Export (SPEC §8.1 to §8.6)
 
@@ -218,6 +259,7 @@ it as a warning.
 | EXP-14 | MUST | An exporter writes the version it implements; an importer checks both versions before writing | 8.6 | all | A |
 | EXP-15 | MUST | A server that keeps earlier versions of pages exports them under `history/` and lists them | 8.2 | all | A |
 | EXP-16 | MUST | An archive-level envelope uses a self-describing format, and the manifest inside repeats the declaration | 8.4 | all | A |
+| EXP-17 | MUST | A page the requester reads through a further partition is in a partial archive as the requester sees it: with its `partition`, only the `also_in` names the requester can read, and its owner partition in `context.json` by name only, with an empty access list | 8.1 | partitions, v0.4 | M |
 
 ## IMP: Restore, import and round trip (SPEC §8.7, §8.8)
 
@@ -233,6 +275,7 @@ it as a warning.
 | IMP-08 | MUST | Cross-implementation round trip: bodies byte-identical, frontmatter equal as data | 8.8 | all | A |
 | IMP-09 | MUST | Importers accept zip, tar and tar.gz | 8.2 | all | M |
 | IMP-10 | MUST | Extension data the importer does not implement is never dropped silently | 8.5 | extensions | M |
+| IMP-11 | MUST | Import maps the names in `also_in` with the `partition_map`; a name without a mapping, or on which the importer lacks `write`, is left out of `also_in`, kept in `x_import.also_in` and reported, and the page is still imported | 8.7.3 | partitions, v0.4 | M |
 
 ## ERA: Erasure and retention (SPEC §8.9, §8.10)
 
@@ -266,6 +309,24 @@ it as a warning.
 | KEY-13 | MUST | Under `user` and `device` custody the host cannot recover lost keys, and says so at setup | 9.1.7 | user, device | M |
 | KEY-14 | MUST | Archives kept under `user` custody are encrypted to a controller key; the erasure digest key is content key material | 9.1.8 | user | R |
 | KEY-15 | SHOULD | A server with `user` custody states what it does not protect against | 9.1.3 | user | R |
+| KEY-16 | MUST | V5: a grant takes effect only once a principal approves it on one of their devices, and the device runtime verifies every token itself | 9.1.4 | device, v0.4 | R |
+| KEY-17 | MUST | V5: a token the host can issue on its own unlocks nothing: the runtime rejects it with 401 `invalid_token`, however it was obtained (a new consent, a refresh, a step-up, managed authorization) | 9.1.4 | device, v0.4 | R |
+| KEY-18 | MUST | V5: the runtime checks each token's scopes against the grant as the principal approved it, so the host cannot widen a grant | 9.1.4 | device, v0.4 | R |
+| KEY-19 | MUST | `e2e: true` is declared only when V1 to V5 hold | 2.4, 9.1.4 | device, v0.4 | R |
+| KEY-20 | MUST | Under `device` custody, every machine that holds keys or plaintext is a principal's device: the principal holds its administrative credentials, and the host can neither sign in to it nor change its software without the principal's consent | 9.1.4 | device, v0.4 | R |
+| KEY-21 | MUST | A node the host operates, a machine the host rents to the principal and a node in an attested enclave are not counted as a principal's device; a server that serves a context through one declares `user` or `host` custody | 9.1.4 | device, v0.4 | R |
+| KEY-22 | MUST | The server's documentation says how the device runtime is updated, and names the provider of a machine a principal rents | 9.1.4 | device, v0.4 | R |
+| KEY-23 | MUST | A partition's own `encryption`, which `partition_list` returns, has the fields of §2.4 and meets its consistency rules | 2.4, 6.2, 9.1.9 | partitions, v0.4 | S |
+| KEY-24 | MUST | The context's `encryption` states the widest case across its partitions: the widest `key_custody`, every party that any partition lists in `readable_by`, and `e2e` only if every partition declares it | 2.4, 9.1.9 | partitions, v0.4 | S |
+| KEY-25 | MUST | A partition's declaration names no fewer parties than really can read its content and the data derived from it | 2.4, 9.1.9 | partitions, v0.4 | R |
+| KEY-26 | MUST | The context's declaration is kept true whenever a partition is added or a partition's custody changes | 9.1.9 | partitions, v0.4 | R |
+| KEY-27 | MUST | A sealed partition meets U1 to U6 (`user`) or V1 to V5 (`device`) for its own content, which is encrypted under partition keys of its own, never under a key that the wider custody lets the host use | 9.1.9 | partitions, v0.4 | R |
+| KEY-28 | MUST | No index, embedding, cache, queue or worker of another partition holds a sealed partition's content; a search ranks it with other results only inside a request that decrypts it | 9.1.9 | partitions, v0.4 | R |
+| KEY-29 | MUST | Removing a principal's `read` on a sealed partition, or the principal, deletes every copy of the partition key wrapped for them, and the partition key is rotated | 9.1.9, 9.1.7 | partitions, v0.4 | R |
+| KEY-30 | MUST | A sealed partition's archives, exports and erasures follow §9.1.8 under its own custody, and its locked state follows §9.1.5 | 9.1.9 | partitions, v0.4 | R |
+| KEY-31 | MUST | A sealed partition's page paths and titles are sealed with it; only the metadata of §9.1.1 stays readable under the context's custody | 9.1.9, 9.1.1 | partitions, v0.4 | R |
+| KEY-32 | MUST | Moving a page into a sealed partition encrypts it under the partition's keys and deletes the readable copies the wider partition held, derived data included; a move in either direction is audited like any write | 9.1.9 | partitions, v0.4 | R |
+| KEY-33 | MUST | A host component that cannot decrypt a partition treats its pages as locked and reveals no content | 9.1.9, 9.1.5 | partitions, v0.4 | R |
 
 ## CTX: Work, personal and organization control (SPEC §9.2)
 
@@ -281,6 +342,11 @@ it as a warning.
 | CTX-08 | MUST | Work and personal context are never mixed in one context | 1.2 | all | R |
 | CTX-09 | SHOULD | A server bound to an identity provider removes or suspends principals the provider deprovisions | 9.2.4 | org | R |
 | CTX-10 | SHOULD | The leaver export is offered as one step of offboarding | 9.2.4 | org | M |
+| CTX-11 | MUST | Every partition key of a sealed partition is held under the context's controller: a copy is wrapped for a principal the controller appoints, who then has `read` on the partition, or for an escrow holder the controller names, whom the partition's `readable_by` lists as `escrow` | 9.2.5 | org, partitions, v0.4 | R |
+| CTX-12 | MUST | The principal who seals a partition is told, when it is set up and on the management surface, who else can read it | 9.2.5 | org, partitions, v0.4 | M |
+| CTX-13 | MUST | A personal context is never the only key holder for a partition of an organization-controlled context | 9.2.5 | org, partitions, v0.4 | R |
+| CTX-14 | MUST | Removing a principal deletes every copy of a partition key wrapped for them and rotates every partition key they could unwrap | 9.2.5, 9.1.7 | org, partitions, v0.4 | R |
+| CTX-15 | MUST | A partition is sealed only when the controller can reach its keys, and the last principal or escrow holder this relies on cannot be removed until another holds a copy | 9.2.5 | org, partitions, v0.4 | M |
 
 ## SEC: Security baseline (SPEC §9.3 to §9.8)
 
@@ -300,3 +366,46 @@ it as a warning.
 | SEC-12 | MUST | Stored content never appears in instructions, tool descriptions or error messages | 9.6 | all | S+ |
 | SEC-13 | MUST | Connection credentials stored encrypted, never logged, returned or exported | 9.7 | connections | R |
 | SEC-14 | MUST | Overlay and private routes apply TLS and authorization; a network address never identifies a principal | 9.8 | routes | R |
+
+## CONN: Connections (SPEC §2.3, §6.3, §6.4, §6.7, §7.1, §8.5, §9.1.1)
+
+New in v0.4, proposed in pull requests #71 to #77 and #94 and collected by
+issue #41. The section numbers are those of the pull requests. Checks that
+need a connected service skip until a test connection is defined; run them
+with `--connection <id>` against a context that has one, or check by hand.
+
+| Id | Level | Requirement | § | Profile | Check |
+|---|---|---|---|---|---|
+| CONN-01 | MUST | A `personal` context document carries neither `connections` nor `profile_extensions` | 2.3 | all, v0.4 | S |
+| CONN-02 | SHOULD | A `work` context document carries neither | 2.3 | all, v0.4 | S |
+| CONN-03 | MUST | `connection_types`, if present, is identical in the root document and every context document of the host, and does not change when a context adds or removes a connection | 2.3 | all, v0.4 | S+ |
+| CONN-04 | SHOULD | `tools/list` lists a connection's tools even to a token without its scopes | 2.3, 3.5 | connections, v0.4 | S+ |
+| CONN-05 | MUST | No `conn.<id>` scope is shown or granted unless connection `<id>` is present and enabled at consent | 7.1 | all, v0.4 | S+ |
+| CONN-06 | SHOULD | Such a scope is dropped and the rest granted, with `scope` in the token response; `invalid_scope` only when nothing is left; the reason is not revealed | 7.1 | all, v0.4 | S |
+| CONN-07 | MUST | A connection linked or enabled after consent is not reachable under an existing grant or after a refresh | 7.1 | connections, v0.4 | S+ |
+| CONN-08 | MUST | Removing a connection removes its `conn.<id>` scopes from every grant | 7.1 | connections, v0.4 | S+ |
+| CONN-09 | MUST | A connection's id does not change for its life | 6.4 | connections, v0.4 | S+ |
+| CONN-10 | MUST | A new connection never gets an id that a grant of the context still names | 6.4 | connections, v0.4 | R |
+| CONN-11 | MUST | Each connection tool's `title` names its connection's label, and the consent screen names each `conn.<id>` scope by type and label (a person checks the consent screen) | 6.4 | connections, v0.4 | S |
+| CONN-12 | MUST | A restore recreates each archived connection under the same id, without credentials and unusable until authorized | 6.4, 8.7.2 | connections, v0.4 | M |
+| CONN-13 | MUST | A connection that needs the person's action gets `action_required` with `structuredContent.error.connection` | 6.3 | connections, v0.4 | S+ |
+| CONN-14 | MUST | Connection errors carry nothing the source returned | 6.3 | connections, v0.4 | R |
+| CONN-15 | MUST | A source's tool titles, descriptions, parameter descriptions and server instructions are not passed on verbatim | 6.4 | connections, v0.4 | R |
+| CONN-16 | SHOULD | Connection tools have host-written names, titles and descriptions | 6.4 | connections, v0.4 | R |
+| CONN-17 | MUST | Connection tool annotations are the host's own, and results are framed with `kind="connection"` | 6.4, 9.6 | connections, v0.4 | S+ |
+| CONN-18 | SHOULD | A source's destructive tools are off until the person turns them on for that client | 6.4 | connections, v0.4 | M |
+| CONN-19 | MUST | Data kept from connections is covered by the context's `encryption` declaration | 9.1.1 | connections, v0.4 | R |
+| CONN-20 | MUST | Erasure collects and deletes data kept from connections | 8.9.2, 9.1.1 | connections, v0.4 | R |
+| CONN-21 | MUST | `connection_data: "live"` only when nothing fetched is kept after its request | 2.3, 9.1.1 | connections, v0.4 | R |
+| CONN-22 | SHOULD | The management surface says that erasure does not reach the source | 9.1.1 | connections, v0.4 | M |
+| CONN-23 | MUST | Each `connections/<id>.json` validates against `connection.schema.json` | 8.5 | connections, v0.4 | A |
+| CONN-24 | MUST | `settings` holds nothing that grants access to the source (the archive checker checks names only; the rest needs review) | 8.5 | connections, v0.4 | A |
+| CONN-25 | MUST | An importer never treats a restored or imported connection as authorized, and ignores unknown settings | 8.5 | connections, v0.4 | M |
+| CONN-26 | MUST | Each connection declares `live` or `kept`, shown only to callers authorized for it; `connection_data` states the widest case | 6.7, 2.3 | connections, v0.4 | S |
+| CONN-27 | MUST | Kept data that a tool other than the connection's own can return is a page or extension record marked with the connection (`source.connection`) | 6.7 | connections, v0.4 | R |
+| CONN-28 | MUST | Kept pages enter as reference pages (approved, `stale`), never as proposals; a sync changes only pages whose latest change is its own | 6.7 | connections, v0.4 | S+ |
+| CONN-29 | MUST | One audit entry per sync run under `service:sync`, with counts | 6.7 | connections, v0.4 | R |
+| CONN-30 | MUST | Only the controller switches a connection from `live` to `kept`, explicitly, and the switch is audited | 6.7 | connections, v0.4 | M |
+| CONN-31 | MUST | Removing a connection with kept data offers deletion, by default, and says what happens | 6.7 | connections, v0.4 | M |
+| CONN-32 | MUST | A restore recreates every connection as `live` | 6.7 | connections, v0.4 | M |
+| CONN-33 | MUST | Pages kept from a connection appear in `memory_changes` like any other page, and pages a sync removes appear as removals | 6.7 | connections, changes, v0.4 | S+ |
