@@ -6,8 +6,9 @@ One process, three contexts on a loopback multi-context host:
   /pcp/dana       personal, controlled by human:dana
   /pcp/acme-dana  work, controlled by org:acme (dana is a principal)
   /pcp/crew       team, controlled by org:crew, with partitions and review;
-                  principals human:dana (all rights) and agent:scout
-                  (read and propose on default, nothing on private)
+                  principals human:dana (all rights everywhere) and
+                  agent:scout (read and propose on default; read, propose
+                  and write on shared; nothing on private and vault)
 
 Everything is held in memory and the store is plaintext, so every context
 declares host custody. In --test-mode the authorization endpoint approves
@@ -20,6 +21,14 @@ restores, relabels and syncs test connections, so the suite can check what
 a server does when a connection comes and goes. Each one is a fake notes
 service held in memory, with one tool, <id>_search. The hook does not
 exist outside test mode.
+
+v0.4 drafts. A page can list further partitions in also_in (SPEC §7.3).
+With --feature changes every context declares the `changes` feature and
+offers memory_changes (SPEC §5.8). It is off by default, because the 0.3
+discovery schema does not know the feature. In --test-mode, POST
+/pcp/<context>/test/changes deletes a page ({"op": "delete", "path": ...})
+or forgets every cursor ({"op": "expire"}), as a passed retention window
+would.
 
 Usage: python3 conformance/reference/server.py [--port 8765] [--test-mode]
 Requires: pip install jsonschema pyyaml
@@ -142,6 +151,7 @@ TOOLS = {
     "memory_search": ("Search memory", ["memory:read"], True, False, True),
     "memory_read": ("Read memory page", ["memory:read"], True, False, True),
     "memory_list": ("List memory pages", ["memory:read"], True, False, True),
+    "memory_changes": ("List memory changes", ["memory:read"], True, False, True),
     "memory_write": ("Write memory page", ["memory:write", "memory:propose"], False, True, False),
     "memory_propose": ("Propose memory change", ["memory:propose", "memory:write"], False, False, False),
     "review_list": ("List pending reviews", ["memory:read"], True, False, True),
@@ -149,6 +159,26 @@ TOOLS = {
     "partition_list": ("List partitions", ["memory:read"], True, False, True),
     "context_brief": ("Get context brief", ["profile.core:read", "profile.team:read", "memory:read"], True, False, True),
     "audit_list": ("List access log", ["audit:read"], True, False, True),
+}
+# The 0.3 schema files have no memory_changes yet (it is a v0.4 draft, SPEC §5.8, §6.2),
+# so the reference server carries its own schemas for the tool.
+_CHANGE = {"type": "object", "required": ["change", "changed_at"],
+           "properties": {"change": {"enum": ["page", "removal"]},
+                          "changed_at": {"type": "string"},
+                          "page": {"type": "object", "description": "The summary memory_list returns (a page change)."},
+                          "id": {"type": "string", "description": "The page's id (a removal)."},
+                          "partition": {"type": "string",
+                                        "description": "The last partition the caller could read the page in (a removal)."},
+                          "reason": {"enum": ["deleted", "erased", "expired"]}}}
+LOCAL_TOOL_SCHEMAS = {
+    "memory_changes": (
+        {"type": "object", "properties": {
+            "cursor": {"type": "string", "maxLength": 512, "description": "next_cursor of an earlier result. Absent: from the start."},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}}},
+        {"type": "object", "required": ["changes", "next_cursor", "has_more"],
+         "properties": {"changes": {"type": "array", "items": _CHANGE},
+                        "next_cursor": {"type": "string", "maxLength": 512},
+                        "has_more": {"type": "boolean"}}}),
 }
 DEFAULT_GRANT = {"personal": ["profile.core:read", "memory:read", "memory:write"],
                  "work": ["profile.core:read", "memory:read", "memory:write"],
@@ -170,6 +200,11 @@ class Context:
         self.revisions = {}                 # revision id -> dict
         self.audit = []
         self.connections = {}               # id -> connection dict (test mode only)
+        # The change feed (SPEC §5.8). seq counts committed changes; page_seq holds each page's
+        # latest change, gone the removals. Both hold ids and instants only, never content.
+        self.seq = 0
+        self.page_seq = {}                  # page id -> (seq, changed_at)
+        self.gone = {}                      # page id -> {seq, at, reason}
         all_rights = ["read", "propose", "write", "review"]
         self.access = partitions or {"default": {p: all_rights for p in members.values()}}
 
@@ -177,6 +212,23 @@ class Context:
         if "partitions" not in self.features:
             return {"read", "propose", "write", "review"} if partition == "default" else set()
         return set(self.access.get(partition, {}).get(principal, []))
+
+    def touch(self, page):
+        """A change to a page was committed (a write, an approval, a sync)."""
+        self.seq += 1
+        self.page_seq[page["fm"]["id"]] = (self.seq, page["fm"]["updated"])
+
+    def drop(self, path, reason="deleted"):
+        """Removes a page and records the removal for the change feed (SPEC §5.8 item 4)."""
+        page = self.pages.pop(path, None)
+        if page is None:
+            return None
+        pid = page["fm"]["id"]
+        self.revisions = {k: r for k, r in self.revisions.items() if r["path"] != path}
+        if self.page_seq.pop(pid, None) is not None:
+            self.seq += 1
+            self.gone[pid] = {"seq": self.seq, "at": now(), "reason": reason}
+        return page
 
     def is_controller_role(self, principal):
         return principal == self.controller or (self.kind != "personal" and principal == "human:dana"
@@ -190,8 +242,15 @@ CONTEXTS = {
                     features=["partitions", "review"], profile="none",
                     partitions={"default": {"human:dana": ["read", "propose", "write", "review"],
                                             "agent:scout": ["read", "propose"]},
-                                "private": {"human:dana": ["read", "propose", "write", "review"]}}),
+                                "private": {"human:dana": ["read", "propose", "write", "review"]},
+                                "shared": {"human:dana": ["read", "propose", "write", "review"],
+                                           "agent:scout": ["read", "propose", "write"]},
+                                "vault": {"human:dana": ["read", "propose", "write", "review"]}}),
 }
+# A partition MAY have its own encryption declaration (SPEC §2.4, §9.1.9). This store is
+# plaintext, so no partition can be sealed: vault states the context's own custody again.
+PARTITION_ENCRYPTION = {"crew": {"vault": {"key_custody": "host", "readable_by": ["principals", "host"]}}}
+CURSORS = {}       # cursor -> {ctx, grant, seq, seen}; server state, so a cursor carries nothing
 CONTEXTS["dana"].profile = {"pcp_version": "0.3", "name": "Dana Example", "languages": [{"code": "en"}],
                             "updated": "2026-10-20T00:00:00Z"}
 
@@ -287,6 +346,7 @@ def sync_connection(ctx, c):
         fm["id"] = page["fm"]["id"] if page else "pg_" + secrets.token_hex(6)
         fm["recorded_at"] = page["fm"]["recorded_at"] if page else t
         ctx.pages[path] = {"fm": fm, "body": body}
+        ctx.touch(ctx.pages[path])
         written += 1
     ctx.audit.append({"id": "aud_" + secrets.token_hex(6), "at": t, "principal": "service:sync",
                       "channel": "system", "action": "connection.sync",
@@ -311,6 +371,7 @@ class Config:
     test_mode = False
     verbose = False
     breaks = set()       # deliberate violations, to prove the suite catches them
+    features = set()     # v0.4 draft features switched on with --feature
 
     @classmethod
     def origin(cls):
@@ -333,8 +394,9 @@ def context_doc(ctx):
         "export": False,
         "encryption": {"key_custody": "host", "readable_by": ["principals", "host"]},
     }
-    if ctx.features:
-        doc["features"] = ctx.features
+    features = ctx.features + sorted(Config.features)
+    if features:
+        doc["features"] = features
     return doc
 
 
@@ -487,6 +549,33 @@ class Call:
         self.principal = ctx.members[tok["user"]]
         self.client = tok["client"]
         self.touched = []
+        self.categories = []            # audit categories beyond the tool's own
+
+    def reads(self, fm):
+        """SPEC §7.3: a page is readable through its owner partition or a further one (also_in)."""
+        if self.can("read", fm.get("partition", "default")):
+            return True
+        further = fm.get("also_in") or []
+        if further and "alsoin-leak" in Config.breaks:
+            return True
+        return any(self.can("read", p) for p in further)
+
+    def view(self, fm):
+        """The frontmatter as this caller sees it: only the also_in names it can read (§7.3 item 5)."""
+        if "also_in" not in fm:
+            return fm
+        seen = [p for p in fm["also_in"] if self.can("read", p)]
+        out = {k: v for k, v in fm.items() if k != "also_in"}
+        if seen:
+            out["also_in"] = seen
+        return out
+
+    def summary(self, path, page):
+        s = page_summary(path, page)
+        seen = self.view(page["fm"]).get("also_in")
+        if seen:
+            s["also_in"] = seen
+        return s
 
     def has(self, s):
         return s in self.scopes or (s == "memory:propose" and "memory:write" in self.scopes)
@@ -497,7 +586,7 @@ class Call:
     def visible(self, page, include_review=False, include_archived=True, include_expired=False):
         fm = page["fm"]
         part = fm.get("partition", "default")
-        if not self.can("read", part):
+        if not self.reads(fm):
             return False
         if fm.get("sensitivity") == "sensitive" and not self.has("memory.sensitive:read") \
                 and "sensitive-leak" not in Config.breaks:
@@ -568,6 +657,7 @@ class Call:
         if not isinstance(fm_in, dict) or not fm_in.get("title"):
             raise ToolError("invalid_input", "frontmatter.title is required")
         fm_in = {k: v for k, v in fm_in.items() if k not in ("updated", "recorded_at", "id", "review")}
+        further_in = fm_in.pop("also_in", None)      # v0.4, not in the 0.3 page schema: checked below
         src_in = {k: v for k, v in (fm_in.pop("source", None) or {}).items() if k in ("origin", "basis", "session", "at")}
         existing_path, existing = self.find(path)
         if existing_path and existing_path != path:
@@ -576,7 +666,7 @@ class Call:
         if existing:
             efm = existing["fm"]
             if not self.visible(existing, include_review=True, include_expired=True) and \
-                    (efm.get("sensitivity") == "sensitive" or not self.can("read", efm.get("partition", "default"))):
+                    (efm.get("sensitivity") == "sensitive" or not self.reads(efm)):
                 raise ToolError("conflict", "the path is taken")
             if "expected_updated" in a and a["expected_updated"] != efm["updated"]:
                 raise ToolError("conflict", "expected_updated does not match")
@@ -595,12 +685,20 @@ class Call:
             raise ToolError("invalid_input", "unknown partition")
         can_write = self.can("write", part) and self.has("memory:write")
         can_propose = self.can("propose", part) and self.has("memory:propose")
+        stored = list(existing["fm"].get("also_in") or []) if existing else []
+        if "alsoin-write" in Config.breaks and any(self.can("write", p) for p in stored):
+            can_write = self.has("memory:write")
         if not can_write and not can_propose:
             raise ToolError("forbidden", "no right to write in this partition")
+        further = self.further(part, stored, further_in, can_write)
+        if part != "default":
+            fm_in["partition"] = part                # an update never moves a page by omission (§5.2.2)
+        if further:
+            fm_in["also_in"] = further
         if not can_write and not propose and "review" not in self.ctx.features:
             raise ToolError("forbidden", "memory:propose cannot write here: this context has no review",
                             required_scopes=["memory:write"])
-        errs = errors("memory.page.schema.json", {**fm_in, "updated": now()})
+        errs = errors("memory.page.schema.json", {**{k: v for k, v in fm_in.items() if k != "also_in"}, "updated": now()})
         if errs:
             raise ToolError("invalid_input", "frontmatter fails the page schema", violations=errs[:10])
         source = {"origin": src_in.get("origin", "chat"), **{k: v for k, v in src_in.items() if k != "origin"},
@@ -630,8 +728,31 @@ class Call:
         fm["id"] = existing["fm"]["id"] if existing else "pg_" + secrets.token_hex(6)
         fm["recorded_at"] = existing["fm"]["recorded_at"] if existing else t
         self.ctx.pages[path] = {"fm": fm, "body": body}
+        self.ctx.touch(self.ctx.pages[path])
         self.touched.append(self.ctx.pages[path])
+        if further != stored:
+            self.categories.append("partition")      # §7.3 item 2: audited as memory and partition
         return {"path": path, "id": fm["id"], "applied": True, "updated": t}, None
+
+    def further(self, owner, stored, given, can_write):
+        """The page's new also_in list (SPEC §7.3 items 2 to 4, §5.3 item 4)."""
+        bad = ToolError("invalid_input", "invalid also_in")      # one message for every case (§5.3 item 5)
+        if given is None:
+            return [p for p in stored if p != owner]             # kept; a new owner leaves the list
+        if "partitions" not in self.ctx.features or not isinstance(given, list):
+            raise bad
+        for p in given:
+            if not isinstance(p, str) or p == owner or p not in self.ctx.access or given.count(p) > 1 \
+                    or not self.can("read", p):
+                raise bad
+        hidden = [p for p in stored if not self.can("read", p) and p != owner]
+        mine = [p for p in stored if self.can("read", p) and p != owner]
+        added = [p for p in given if p not in mine]
+        if (added or set(mine) - set(given)) and not can_write:
+            raise ToolError("forbidden", "changing also_in needs write on the owner partition")
+        if any(not (self.can("write", p) and self.has("memory:write")) for p in added):
+            raise ToolError("forbidden", "adding a partition to also_in needs write on that partition")
+        return [p for p in stored if p in hidden or p in given] + added
 
     def memory_propose(self, a):
         return self.memory_write(a, propose=True)
@@ -658,7 +779,7 @@ class Call:
             fm, body = page["fm"], page["body"]
         pending = sum(1 for r in self.ctx.revisions.values() if r["path"] == path and r["base"] and
                       r["fm"]["review"]["state"] == "proposed")
-        out = {"path": path, "frontmatter": fm, "body": body, "pending_revisions": pending}
+        out = {"path": path, "frontmatter": self.view(fm), "body": body, "pending_revisions": pending}
         return out, frame([(page_attrs(path, fm, "revision" if rev else "page"), body)])
 
     def _ranked(self, query=None, a=None):
@@ -671,6 +792,10 @@ class Call:
             fm = page["fm"]
             if a.get("prefix") and not path.startswith(a["prefix"]):
                 continue
+            wanted = ([a["partition"]] if a.get("partition") else []) + list(a.get("partitions") or [])
+            if wanted and fm.get("partition", "default") not in wanted and \
+                    not any(p in wanted and self.can("read", p) for p in fm.get("also_in") or []):
+                continue                             # §7.3 item 6: by owner, or by a further partition the caller reads
             if a.get("type") and fm.get("type") != a["type"]:
                 continue
             if a.get("as_of") and fm.get("recorded_at", "") > a["as_of"]:
@@ -693,7 +818,7 @@ class Call:
         if not isinstance(a.get("query"), str):
             raise ToolError("invalid_input", "query is required")
         hits = self._ranked(a["query"], a)[: int(a.get("limit", 10))]
-        res = [dict(page_summary(p, pg), snippet=pg["body"][:160]) for p, pg in hits]
+        res = [dict(self.summary(p, pg), snippet=pg["body"][:160]) for p, pg in hits]
         out = {"results": res}
         if a.get("as_of"):
             out["as_of_exact"] = False
@@ -701,7 +826,83 @@ class Call:
 
     def memory_list(self, a):
         hits = self._ranked(None, {**a, "include_stale": a.get("include_stale", True) is not False})[: int(a.get("limit", 100))]
-        return {"pages": [page_summary(p, pg) for p, pg in hits]}, frame([(page_attrs(p, pg["fm"]), pg["fm"]["title"]) for p, pg in hits])
+        return {"pages": [self.summary(p, pg) for p, pg in hits]}, frame([(page_attrs(p, pg["fm"]), pg["fm"]["title"]) for p, pg in hits])
+
+    def memory_changes(self, a):
+        """SPEC §5.8. The cursor is a random string; what it stands for is server state: the position,
+        and the pages this caller was shown (with the partition it read each in), so a removal is
+        listed only for a page the caller could read after that position."""
+        ctx, cur = self.ctx, a.get("cursor")
+        limit = a.get("limit", 50)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ToolError("invalid_input", "limit is an integer from 1 to 100")
+        if cur is None:
+            state = {"seq": 0, "seen": {}}
+        else:
+            state = CURSORS.get(cur) if isinstance(cur, str) else None
+            if state is None:
+                raise ToolError("cursor_expired", "the cursor is too old or no longer valid; sync again without a cursor")
+            if state["ctx"] != ctx.id or state["grant"] != self.tok["grant"]:
+                raise ToolError("invalid_input", "the cursor belongs to another context or grant")
+        seq, seen = state["seq"], dict(state["seen"])
+        leak = "feed-leak" in Config.breaks
+        readable = {}
+        for path, page in ctx.pages.items():
+            pid = page["fm"]["id"]
+            if pid not in ctx.page_seq:
+                continue                             # never approved: proposals are not in the feed (item 3)
+            if leak and (page["fm"].get("review") or {}).get("state", "approved") == "approved":
+                readable[pid] = (path, page)
+            elif self.visible(page):
+                readable[pid] = (path, page)
+        events = []                                  # (order, position or None, change, id, partition or None)
+        for pid, part in seen.items():
+            if pid in readable:
+                continue
+            gone = ctx.gone.get(pid)
+            if gone:                                 # deleted, erased or removed by a sync
+                events.append((gone["seq"], gone["seq"], {"change": "removal", "changed_at": gone["at"], "id": pid,
+                                                          "partition": part, "reason": gone["reason"]}, pid, None))
+                continue
+            page = next((pg for pg in ctx.pages.values() if pg["fm"]["id"] == pid), None)
+            pos, at = ctx.page_seq.get(pid, (0, now()))
+            expired = bool(page and page["fm"].get("expires") and page["fm"]["expires"] <= now())
+            # Still stored, but out of this caller's reach: it moved, became sensitive, expired, or the
+            # caller's access or grant narrowed. To the caller it is a removal, so the feed does not
+            # show that the page still exists.
+            change = {"change": "removal", "changed_at": at if pos > seq else now(), "id": pid,
+                      "partition": part, "reason": "expired" if expired else "deleted"}
+            events.append((pos if pos > seq else 0, pos if pos > seq else None, change, pid, None))
+        if "feed-removals" in Config.breaks:
+            events = []
+        for pid, (path, page) in readable.items():
+            pos, at = ctx.page_seq[pid]
+            if pos <= seq and pid in seen:
+                continue                             # nothing new for this caller
+            part = page["fm"].get("partition", "default")
+            if not self.can("read", part):           # read through a further partition
+                part = next((p for p in page["fm"].get("also_in") or [] if self.can("read", p)), part)
+            change = {"change": "page", "changed_at": at, "page": self.summary(path, page)}
+            events.append((pos if pos > seq else 0, pos if pos > seq else None, change, pid, part))
+        events.sort(key=lambda e: e[0])              # commit order; what has no position of its own comes first
+        page_out, more = events[:limit], len(events) > limit
+        for _, pos, change, pid, part in page_out:
+            if change["change"] == "removal":
+                seen.pop(pid, None)
+            else:
+                seen[pid] = part
+            if pos:
+                seq = pos
+        if not more:
+            seq = ctx.seq
+        nxt = "chg_" + secrets.token_urlsafe(18)
+        CURSORS[nxt] = {"ctx": ctx.id, "grant": self.tok["grant"], "seq": seq, "seen": seen}
+        changes = [e[2] for e in page_out]
+        pages = [c["page"] for c in changes if c["change"] == "page"]
+        rest = {"removals": [c for c in changes if c["change"] == "removal"], "next_cursor": nxt, "has_more": more}
+        text = frame([({"kind": "page", "id": s.get("id"), "path": s["path"], "partition": s.get("partition"),
+                        "updated": s["updated"]}, s["title"]) for s in pages]) + "\n" + json.dumps(rest)
+        return {"changes": changes, "next_cursor": nxt, "has_more": more}, text
 
     def review_list(self, a):
         items = []
@@ -732,6 +933,7 @@ class Call:
             fm = dict(r["fm"], updated=t)
             fm["review"] = dict(fm["review"], state="approved", verified=[{"by": self.principal, "at": t}])
             self.ctx.pages[r["path"]] = {"fm": fm, "body": r["body"]}
+            self.ctx.touch(self.ctx.pages[r["path"]])
             r["fm"] = fm
         else:
             r["fm"]["review"] = dict(r["fm"]["review"], state="rejected", rejected={"by": self.principal, "at": t})
@@ -744,7 +946,13 @@ class Call:
         for name in self.ctx.access if "partitions" in self.ctx.features else ["default"]:
             rights = sorted(self.ctx.rights(self.principal, name))
             if rights:
-                parts.append({"name": name, "rights": rights})
+                entry = {"name": name, "access": rights}
+                enc = PARTITION_ENCRYPTION.get(self.ctx.id, {}).get(name)
+                if enc:                              # SPEC §6.2: a partition's own encryption, when it has one
+                    entry["encryption"] = dict(enc)
+                    if "partition-custody" in Config.breaks:
+                        entry["encryption"]["readable_by"] = enc["readable_by"] + ["escrow"]
+                parts.append(entry)
         return {"partitions": parts}, None
 
     def context_brief(self, a):
@@ -759,7 +967,7 @@ class Call:
                 out["omitted"].append(f"profile.{self.ctx.profile_type}")
         if "memory:read" in self.scopes:
             pages = sorted(self._ranked(None, {}), key=lambda x: x[1]["fm"]["updated"], reverse=True)[:5]
-            out["memory"] = [dict(page_summary(p, pg), excerpt=pg["body"][:200]) for p, pg in pages]
+            out["memory"] = [dict(self.summary(p, pg), excerpt=pg["body"][:200]) for p, pg in pages]
             items += [(page_attrs(p, pg["fm"]), pg["body"][:200]) for p, pg in pages]
         else:
             out["omitted"].append("memory")
@@ -790,8 +998,11 @@ def tool_list():
     tools = []
     tdoc = SCHEMA_FILES["tools.schema.json"]
     for name, (title, scopes, ro, destr, idem) in TOOLS.items():
-        ins = flatten_top(deref(tdoc["$defs"][f"{name}_input"], tdoc))
-        outs = deref(tdoc["$defs"][f"{name}_output"], tdoc)
+        if name in LOCAL_TOOL_SCHEMAS:
+            ins, outs = LOCAL_TOOL_SCHEMAS[name]
+        else:
+            ins = flatten_top(deref(tdoc["$defs"][f"{name}_input"], tdoc))
+            outs = deref(tdoc["$defs"][f"{name}_output"], tdoc)
         tools.append({"name": name, "title": title,
                       "description": f"{title}. Needs one of: {', '.join(scopes)}.",
                       "inputSchema": ins, "outputSchema": outs,
@@ -823,6 +1034,8 @@ def tools_for(ctx, scopes=()):
         names |= {"memory_propose", "review_list", "review_resolve"}
     if "partitions" in ctx.features:
         names.add("partition_list")
+    if "changes" in Config.features:
+        names.add("memory_changes")
     # SPEC §2.3, §3.5: a connection's tools are listed even to a token without its scopes.
     return [t for t in TOOL_LIST if t["name"] in names] + [conn_tool(c, scopes) for c in ctx.connections.values()]
 
@@ -943,6 +1156,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/pcp/([a-z0-9-]+)/test/connections$", p)
         if m:
             return self.test_connections(m.group(1))
+        m = re.match(r"^/pcp/([a-z0-9-]+)/test/changes$", p)
+        if m:
+            return self.test_changes(m.group(1))
         return self.not_found()
 
     # -- OAuth
@@ -1269,7 +1485,7 @@ class Handler(BaseHTTPRequestHandler):
             elif op == "remove":
                 if body.get("delete_kept", True):                  # SPEC §6.7 item 7: deleting is the default
                     for path in kept_pages(ctx, conn_id):
-                        del ctx.pages[path]
+                        ctx.drop(path)
                 del ctx.connections[conn_id]
                 drop_conn_scopes(ctx, conn_id)
             elif op == "expire":
@@ -1290,10 +1506,35 @@ class Handler(BaseHTTPRequestHandler):
             out = [{k: v for k, v in x.items() if k != "syncs"} for x in ctx.connections.values()]
         return self.send(200, {"connections": out})
 
+    def test_changes(self, cid):
+        """Test mode only: what the suite cannot do through PCP tools. `delete` removes a page, as a
+        principal would on the management surface (SPEC §8.10 item 3). `expire` forgets every cursor
+        of the context, as when the window for removals has passed (SPEC §5.8 item 6)."""
+        ctx = CONTEXTS.get(cid)
+        if not ctx or not Config.test_mode:
+            return self.not_found()
+        body, _ = self.form()
+        op = body.get("op")
+        with LOCK:
+            if op == "delete":
+                page = ctx.drop(body.get("path"))
+                if page is None:
+                    return self.send(404, {"error": "no such page"})
+                ctx.audit.append({"id": "aud_" + secrets.token_hex(6), "at": now(), "principal": ctx.controller,
+                                  "channel": "management", "action": "page.delete", "categories": ["memory"],
+                                  "outcome": "ok", "object_ids": [page["fm"]["id"]]})
+            elif op == "expire":
+                for key in [k for k, v in CURSORS.items() if v["ctx"] == ctx.id]:
+                    del CURSORS[key]
+                ctx.gone.clear()                     # the removals went with the window
+            else:
+                return self.send(400, {"error": "unknown op"})
+        return self.send(200, {"ok": True})
+
     def audit(self, ctx, call, action, outcome, touched=None):
         cats = {"profile_get": ["profile.core"], "profile_update": ["profile.core"], "audit_list": ["audit"],
                 "review_list": ["review"], "review_resolve": ["review", "memory"], "partition_list": ["partition"]}
-        categories = list(cats.get(action, ["memory"]))
+        categories = list(cats.get(action, ["memory"])) + [c for c in call.categories if c not in cats.get(action, ["memory"])]
         parts = set()
         for page in touched or []:
             parts.add(page["fm"].get("partition", "default"))
@@ -1313,11 +1554,14 @@ def main():
     ap.add_argument("--test-mode", action="store_true", help="approve authorizations without a page")
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--break", dest="breaks", action="append", default=[],
-                    choices=["sensitive-leak", "audience", "origin", "framing", "conn-removal", "conn-leak"],
+                    choices=["sensitive-leak", "audience", "origin", "framing", "conn-removal", "conn-leak",
+                             "feed-removals", "feed-leak", "alsoin-write", "alsoin-leak", "partition-custody"],
                     help="introduce a deliberate violation (to test the suite)")
+    ap.add_argument("--feature", dest="features", action="append", default=[], choices=["changes"],
+                    help="declare a v0.4 draft feature in every context: changes (memory_changes, SPEC §5.8)")
     a = ap.parse_args()
     Config.port, Config.test_mode, Config.verbose = a.port, a.test_mode, a.verbose
-    Config.breaks = set(a.breaks)
+    Config.breaks, Config.features = set(a.breaks), set(a.features)
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     print(f"PCP reference server on {Config.origin()} (test mode: {a.test_mode})", flush=True)
     try:
