@@ -1,0 +1,46 @@
+{
+  "pcp_version": "0.4",
+  "members": [
+    {
+      "name": "Sam",
+      "relation": "partner",
+      "birth_date": "03-12",
+      "lives_with": true
+    },
+    {
+      "name": "Mika",
+      "relation": "child",
+      "birth_date": "2017-09-30",
+      "dependent": true,
+      "lives_with": true
+    },
+    {
+      "name": "Ruth",
+      "relation": "parent",
+      "relation_detail": "mother",
+      "contact": "+31 20 555 0101"
+    }
+  ],
+  "key_dates": [
+    {
+      "label": "Anniversary",
+      "date": "06-21",
+      "member": "Sam"
+    }
+  ],
+  "emergency_contacts": [
+    {
+      "name": "Sam",
+      "relation": "partner",
+      "phone": "+34 600 555 010",
+      "order": 1
+    },
+    {
+      "name": "Ruth",
+      "relation": "mother",
+      "phone": "+31 20 555 0101",
+      "order": 2
+    }
+  ],
+  "updated": "2026-11-20T09:00:00Z"
+}

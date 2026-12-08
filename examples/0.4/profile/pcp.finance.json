@@ -1,0 +1,49 @@
+{
+  "pcp_version": "0.4",
+  "accounts": [
+    {
+      "alias": "Joint account",
+      "kind": "current",
+      "institution": "Banco Ejemplo",
+      "country": "ES",
+      "currency": "EUR",
+      "last4": "4821",
+      "holder": "joint",
+      "used_for": "Household bills"
+    },
+    {
+      "alias": "Pension",
+      "kind": "pension",
+      "institution": "Pensioen Voorbeeld",
+      "country": "NL",
+      "currency": "EUR"
+    }
+  ],
+  "obligations": [
+    {
+      "label": "Rent",
+      "kind": "rent",
+      "counterparty": "Inmobiliaria Sol",
+      "amount": 1250,
+      "currency": "EUR",
+      "frequency": "monthly",
+      "next_due": "2026-12-01",
+      "account": "Joint account"
+    },
+    {
+      "label": "Income tax return",
+      "kind": "tax",
+      "frequency": "yearly",
+      "next_due": "2027-06-30"
+    }
+  ],
+  "advisors": [
+    {
+      "name": "Iris Vega",
+      "role": "tax_advisor",
+      "firm": "Vega Asesores",
+      "contact": "iris@vega.example"
+    }
+  ],
+  "updated": "2026-11-20T09:00:00Z"
+}

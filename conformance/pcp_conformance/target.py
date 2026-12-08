@@ -6,7 +6,7 @@ import urllib.parse
 from .mcp import McpClient, MODERN
 from .net import Http, origin_of, parse_www_authenticate, well_known_suffixed
 from .oauth import AuthError, OAuthClient, discover_as
-from .registry import ROOT, Skip
+from .registry import DEFAULT_VERSION, ROOT, VERSIONS, Skip
 
 
 def _load_validator():
@@ -36,6 +36,9 @@ class Options:
         self.delegated_token = kw.get("delegated_token")
         self.insecure = kw.get("insecure", False)
         self.timeout = kw.get("timeout", 15)
+        self.pcp_version = kw.get("pcp_version")
+        self.connection = kw.get("connection")
+        self.connection_hook = kw.get("connection_hook")
 
 
 class Target:
@@ -49,7 +52,7 @@ class Target:
         self._tokens = {}
         self._oauth = None
         self.validator_mod = _load_validator()
-        self.schemas, self.registry = self.validator_mod.load_schemas()
+        self._schema_sets = {}
 
     # ----------------------------------------------------------- utilities
     def canary(self, label="c"):
@@ -57,6 +60,45 @@ class Target:
 
     def test_path(self, name):
         return f"pcp-conformance/{self.run_id}/{name}"
+
+    @property
+    def pcp_version(self):
+        """The PCP version this run checks: --pcp-version, else the version the context
+        document announces when the suite knows it, else the default."""
+        if self.opts.pcp_version:
+            return self.opts.pcp_version
+        announced = (self.context_doc or {}).get("pcp_version")
+        return announced if announced in VERSIONS else DEFAULT_VERSION
+
+    def _schema_set(self):
+        """Schemas for the run's version. A version whose set is still partial takes the
+        files it has and the rest from the default version."""
+        v = self.pcp_version
+        if v not in self._schema_sets:
+            mod = self.validator_mod
+            saved = mod.SCHEMAS
+            schemas, registry = {}, None
+            try:
+                for ver in dict.fromkeys((DEFAULT_VERSION, v)):
+                    folder = ROOT / "schemas" / ver
+                    if not folder.is_dir():
+                        continue
+                    mod.SCHEMAS = folder
+                    got, reg = mod.load_schemas()
+                    schemas.update(got)
+                    registry = reg if registry is None else registry.combine(reg)
+            finally:
+                mod.SCHEMAS = saved
+            self._schema_sets[v] = (schemas, registry)
+        return self._schema_sets[v]
+
+    @property
+    def schemas(self):
+        return self._schema_set()[0]
+
+    @property
+    def registry(self):
+        return self._schema_set()[1]
 
     def schema_errors(self, name, instance, pointer=None):
         v = self.validator_mod.validator(self.schemas, self.registry, name, pointer)

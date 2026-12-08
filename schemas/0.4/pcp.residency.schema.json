@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcp-protocol.github.io/pcp/schemas/0.4/pcp.residency.schema.json",
+  "title": "PCP Extension: pcp.residency",
+  "description": "Special-category data about where a person may live, work and pay tax: citizenships, residence permits, visas, tax residency and when travel documents expire. Requires scope profile.residency:read|write. SHOULD be stored encrypted with a key separate from the rest of the context (SPEC §4.6). It holds dates and references so an assistant can warn about a deadline or fill in a country; it never holds a document number or a tax number in full.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "pcp_version": {
+      "enum": [
+        "0.4"
+      ],
+      "description": "The PCP version the document was written for."
+    },
+    "citizenships": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "country"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code."
+          },
+          "acquired_by": {
+            "enum": [
+              "birth",
+              "descent",
+              "naturalization",
+              "other"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "When the citizenship was acquired, if not by birth. A calendar date, YYYY-MM-DD."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      }
+    },
+    "residencies": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "country",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code."
+          },
+          "status": {
+            "enum": [
+              "citizen",
+              "permanent_resident",
+              "temporary_resident",
+              "protection",
+              "other"
+            ],
+            "description": "The person's standing in that country. protection covers asylum, refugee and similar statuses."
+          },
+          "permit_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The permit's own name, for example EU Blue Card."
+          },
+          "valid_from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day the status or permit is valid. A calendar date, YYYY-MM-DD."
+          },
+          "valid_until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day it is valid. Absent when it has no end. A calendar date, YYYY-MM-DD."
+          },
+          "renewal_opens": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day a renewal can be requested. A calendar date, YYYY-MM-DD."
+          },
+          "work_allowed": {
+            "type": "boolean",
+            "description": "Whether the status allows work in that country."
+          },
+          "document_reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Which permit document this is. A reference only: an alias or the last few characters, never the full identifier."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      },
+      "description": "Where the person lives or may live, one entry per country and status."
+    },
+    "visas": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "country",
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code."
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The visa's own name, for example B1/B2 or Schengen C."
+          },
+          "valid_from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day the visa is valid. A calendar date, YYYY-MM-DD."
+          },
+          "valid_until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day the visa is valid. A calendar date, YYYY-MM-DD."
+          },
+          "entries": {
+            "enum": [
+              "single",
+              "double",
+              "multiple"
+            ]
+          },
+          "max_stay_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3660,
+            "description": "Longest stay per visit, in days."
+          },
+          "document_reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Which visa this is. A reference only: an alias or the last few characters, never the full identifier."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      },
+      "description": "Visas for countries the person does not live in."
+    },
+    "tax_residencies": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "country"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "ISO 3166-1 alpha-2 country code."
+          },
+          "since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day of tax residency. A calendar date, YYYY-MM-DD."
+          },
+          "until": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day of tax residency. Absent while it lasts. A calendar date, YYYY-MM-DD."
+          },
+          "tax_id_reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Which tax number applies. A reference only: an alias or the last few characters, never the full identifier."
+          },
+          "filing_deadline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "When the yearly return is due, in words, for example 30 June."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      }
+    },
+    "travel_documents": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "country"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "enum": [
+              "passport",
+              "national_id",
+              "travel_document",
+              "other"
+            ]
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The issuing country, as an ISO 3166-1 alpha-2 code."
+          },
+          "expires": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Last day the document is valid. A calendar date, YYYY-MM-DD."
+          },
+          "document_reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "Which document this is. A reference only: an alias or the last few characters, never the full identifier."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Short free text. Longer narrative belongs in memory, not the profile."
+          }
+        }
+      },
+      "description": "Travel documents, so an assistant can warn before one expires."
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Short free text. Longer narrative belongs in memory, not the profile."
+    },
+    "updated": {
+      "type": "string",
+      "description": "RFC 3339 date-time in UTC.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "pcp_version": "0.4",
+  "members": [
+    {
+      "name": "Mika",
+      "relation": "child",
+      "allergies": [
+        "peanuts"
+      ]
+    }
+  ]
+}
