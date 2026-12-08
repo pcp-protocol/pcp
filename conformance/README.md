@@ -63,7 +63,7 @@ that need more say so and are skipped. Widen it with:
 | `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.3`. Requirements tagged `v0.4` in `docs/conformance.md` run only for `0.4`. v0.4 is still a draft: its requirements are proposals until it is released. |
 | `--connection ID` | A connection present and enabled in the context, for the CONN checks that need one. Without it they look for connection tools in `tools/list` and skip if there are none. |
 | `--connection-hook URL` | A test hook that adds, removes and changes connections during the run, so the CONN checks that need a connection to come and go can run (CONN-07, 08, 09, 13, 17, 28). The reference server offers one in `--test-mode`; see [Connection hook](#connection-hook). |
-| `--changes-hook URL` | A test hook that deletes a page and expires change-feed cursors, for the two change-feed checks that no PCP tool can set up (the `deleted` reason in MEM-33, and MEM-37). The other change-feed checks need only `--allow-writes`. The reference server offers the hook in `--test-mode`; see [Changes hook](#changes-hook). |
+| `--changes-hook URL` | A test hook that deletes a page and expires change-feed cursors, for the two change-feed cases that no PCP tool can set up (the `deleted` reason in MEM-33, and a cursor past the window in MEM-37). Without it MEM-37 still runs, with a cursor the server never issued. The other change-feed checks need only `--allow-writes`. The reference server offers the hook in `--test-mode`; see [Changes hook](#changes-hook). |
 | `--only IDS` | Run only the checks that cite these ids. A check that cites several ids runs whole, so the report can list ids you did not name. |
 | `--profile personal\|team` | The profile the run is for, written into the report. Requirements that belong only to the other profile are marked not applicable. Without it the report uses the server's own claim when it names exactly one profile, else `unspecified`, and says that a claim needs a profile (SPEC §10.3). |
 | `--json` | Print the report to standard output as JSON instead of the readable list. |
@@ -133,8 +133,10 @@ v0.4 checks, each run with `--pcp-version 0.4` and `--only`:
    from the [connection hook](#connection-hook);
 2. the checks of further partitions (`also_in`) and of a partition's own
    `encryption` against the team context;
-3. `also_in` in a context without partitions, and a context that does not
-   declare the change feed, against the personal context;
+3. `also_in` in a context without partitions (a non-empty list is
+   rejected, an empty one has no effect), and a context that does not
+   declare the change feed (it does not list `memory_changes`, TOOL-22),
+   against the personal context;
 4. the change-feed checks against a server started with `--feature changes`,
    once on the personal context (with both hooks) and once on the team
    context (partitions, review and a second principal).

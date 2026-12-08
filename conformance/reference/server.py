@@ -161,15 +161,22 @@ TOOLS = {
     "audit_list": ("List access log", ["audit:read"], True, False, True),
 }
 # The 0.3 schema files have no memory_changes yet (it is a v0.4 draft, SPEC §5.8, §6.2),
-# so the reference server carries its own schemas for the tool.
-_CHANGE = {"type": "object", "required": ["change", "changed_at"],
-           "properties": {"change": {"enum": ["page", "removal"]},
-                          "changed_at": {"type": "string"},
-                          "page": {"type": "object", "description": "The summary memory_list returns (a page change)."},
-                          "id": {"type": "string", "description": "The page's id (a removal)."},
-                          "partition": {"type": "string",
-                                        "description": "The last partition the caller could read the page in (a removal)."},
-                          "reason": {"enum": ["deleted", "erased", "expired"]}}}
+# so the reference server carries its own schemas for the tool. They follow the draft of
+# schemas/0.4: a change is one object, either a page's summary with changed_at beside its
+# other members, or a removal with exactly id, partition, changed_at and reason.
+_PAGE_CHANGE = {"type": "object", "required": ["path", "id", "title", "updated", "changed_at"],
+                "description": "A page that changed: the summary memory_list returns, and changed_at.",
+                "properties": {"path": {"type": "string"}, "id": {"type": "string"}, "title": {"type": "string"},
+                               "updated": {"type": "string"}, "changed_at": {"type": "string"}},
+                "not": {"required": ["reason"]}}
+_REMOVAL = {"type": "object", "additionalProperties": False, "required": ["id", "partition", "changed_at", "reason"],
+            "description": "A page the caller can no longer read. Metadata only.",
+            "properties": {"id": {"type": "string"},
+                           "partition": {"type": "string",
+                                         "description": "The last partition the caller could read the page in."},
+                           "changed_at": {"type": "string"},
+                           "reason": {"enum": ["deleted", "erased", "expired"]}}}
+_CHANGE = {"oneOf": [_PAGE_CHANGE, _REMOVAL]}
 LOCAL_TOOL_SCHEMAS = {
     "memory_changes": (
         {"type": "object", "properties": {
@@ -738,8 +745,12 @@ class Call:
         bad = ToolError("invalid_input", "invalid also_in")      # one message for every case (§5.3 item 5)
         if given is None:
             return [p for p in stored if p != owner]             # kept; a new owner leaves the list
-        if "partitions" not in self.ctx.features or not isinstance(given, list):
+        if not isinstance(given, list):
             raise bad
+        if "partitions" not in self.ctx.features:
+            if given:
+                raise bad                                        # only a non-empty list is rejected (§7.3 item 3)
+            return []                                            # an empty one is accepted and has no effect
         for p in given:
             if not isinstance(p, str) or p == owner or p not in self.ctx.access or given.count(p) > 1 \
                     or not self.can("read", p):
@@ -792,9 +803,9 @@ class Call:
             if a.get("prefix") and not path.startswith(a["prefix"]):
                 continue
             wanted = ([a["partition"]] if a.get("partition") else []) + list(a.get("partitions") or [])
-            if wanted and fm.get("partition", "default") not in wanted and \
-                    not any(p in wanted and self.can("read", p) for p in fm.get("also_in") or []):
-                continue                             # §7.3 item 6: by owner, or by a further partition the caller reads
+            if wanted and not any(p in wanted and self.can("read", p)
+                                  for p in [fm.get("partition", "default")] + list(fm.get("also_in") or [])):
+                continue                             # §7.3 item 6: by the owner or a further partition, if the caller reads it
             if a.get("type") and fm.get("type") != a["type"]:
                 continue
             if a.get("as_of") and fm.get("recorded_at", "") > a["as_of"]:
@@ -837,8 +848,10 @@ class Call:
             raise ToolError("invalid_input", "limit is an integer from 1 to 100")
         if cur is None:
             state = {"seq": 0, "seen": {}}
+        elif not isinstance(cur, str) or len(cur) > 512:
+            raise ToolError("invalid_input", "cursor is a string of at most 512 characters")
         else:
-            state = CURSORS.get(cur) if isinstance(cur, str) else None
+            state = CURSORS.get(cur)                 # a cursor this server did not issue is answered like an expired one
             if state is None:
                 raise ToolError("cursor_expired", "the cursor is too old or no longer valid; sync again without a cursor")
             if state["ctx"] != ctx.id or state["grant"] != self.tok["grant"]:
@@ -854,14 +867,16 @@ class Call:
                 readable[pid] = (path, page)
             elif self.visible(page):
                 readable[pid] = (path, page)
-        events = []                                  # (order, position or None, change, id, partition or None)
+        # (order, position or None, change, id, partition or None). A change is the object the client
+        # gets: a removal has `reason`, a page has `path` (SPEC §5.8 item 2).
+        events = []
         for pid, part in seen.items():
             if pid in readable:
                 continue
             gone = ctx.gone.get(pid)
             if gone:                                 # deleted, erased or removed by a sync
-                events.append((gone["seq"], gone["seq"], {"change": "removal", "changed_at": gone["at"], "id": pid,
-                                                          "partition": part, "reason": gone["reason"]}, pid, None))
+                events.append((gone["seq"], gone["seq"], {"id": pid, "partition": part, "changed_at": gone["at"],
+                                                          "reason": gone["reason"]}, pid, None))
                 continue
             page = next((pg for pg in ctx.pages.values() if pg["fm"]["id"] == pid), None)
             pos, at = ctx.page_seq.get(pid, (0, now()))
@@ -869,8 +884,8 @@ class Call:
             # Still stored, but out of this caller's reach: it moved, became sensitive, expired, or the
             # caller's access or grant narrowed. To the caller it is a removal, so the feed does not
             # show that the page still exists.
-            change = {"change": "removal", "changed_at": at if pos > seq else now(), "id": pid,
-                      "partition": part, "reason": "expired" if expired else "deleted"}
+            change = {"id": pid, "partition": part, "changed_at": at if pos > seq else now(),
+                      "reason": "expired" if expired else "deleted"}
             events.append((pos if pos > seq else 0, pos if pos > seq else None, change, pid, None))
         if "feed-removals" in Config.breaks:
             events = []
@@ -881,12 +896,12 @@ class Call:
             part = page["fm"].get("partition", "default")
             if not self.can("read", part):           # read through a further partition
                 part = next((p for p in page["fm"].get("also_in") or [] if self.can("read", p)), part)
-            change = {"change": "page", "changed_at": at, "page": self.summary(path, page)}
+            change = {**self.summary(path, page), "changed_at": at}
             events.append((pos if pos > seq else 0, pos if pos > seq else None, change, pid, part))
         events.sort(key=lambda e: e[0])              # commit order; what has no position of its own comes first
         page_out, more = events[:limit], len(events) > limit
         for _, pos, change, pid, part in page_out:
-            if change["change"] == "removal":
+            if "reason" in change:
                 seen.pop(pid, None)
             else:
                 seen[pid] = part
@@ -897,8 +912,8 @@ class Call:
         nxt = "chg_" + secrets.token_urlsafe(18)
         CURSORS[nxt] = {"ctx": ctx.id, "grant": self.tok["grant"], "seq": seq, "seen": seen}
         changes = [e[2] for e in page_out]
-        pages = [c["page"] for c in changes if c["change"] == "page"]
-        rest = {"removals": [c for c in changes if c["change"] == "removal"], "next_cursor": nxt, "has_more": more}
+        pages = [c for c in changes if "reason" not in c]
+        rest = {"removals": [c for c in changes if "reason" in c], "next_cursor": nxt, "has_more": more}
         text = frame([({"kind": "page", "id": s.get("id"), "path": s["path"], "partition": s.get("partition"),
                         "updated": s["updated"]}, s["title"]) for s in pages]) + "\n" + json.dumps(rest)
         return {"changes": changes, "next_cursor": nxt, "has_more": more}, text

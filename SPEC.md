@@ -1043,7 +1043,9 @@ that sets `sensitivity: normal` explicitly is honored.
 A client that keeps its own copy of a context, for example a device that
 searches pages locally, needs what changed since its last sync, including
 pages that went away. A server that declares the `changes` feature (§1.4)
-offers `memory_changes` (§6.2) for this.
+offers `memory_changes` (§6.2) for this. In a context that does not declare
+`changes`, a server SHOULD NOT list `memory_changes`; if the tool is called
+anyway, the server answers as for an unknown tool (§6.3).
 
 1. **Cursors.** A cursor is opaque. A call without a cursor starts from
    the start. Every result carries `next_cursor`, which marks the position
@@ -1055,9 +1057,15 @@ offers `memory_changes` (§6.2) for this.
 2. **Changes.** Each change is either a page or a removal, with
    `changed_at`, the instant of the change. A page appears with the same
    summary `memory_list` returns, and the client reads it with
-   `memory_read`. A page that changed several times since the cursor MAY
-   appear once, at its latest change. Changes are listed in the order the
-   server committed them, and following `next_cursor` MUST NOT skip one.
+   `memory_read`. Each change is one JSON object. For a page it is that
+   summary itself, with `changed_at` as one more member beside `path`,
+   `title` and the rest: the summary is not nested under a member of its
+   own. For a removal it has the four members of item 4 and no others. A
+   change that has `reason` is a removal, and a change that has `path` is
+   a page; no change has both. A page that changed several times since
+   the cursor MAY appear once, at its latest change. Changes are listed in
+   the order the server committed them, and following `next_cursor` MUST
+   NOT skip one.
 3. **What is listed.** The feed applies §5.5 items 1 and 3 like the other
    retrieval tools: a caller sees changes only to pages it can read, with
    the token it holds now. It lists `stale` and `archived` pages with their
@@ -1080,10 +1088,26 @@ offers `memory_changes` (§6.2) for this.
 6. **Retention.** A server keeps removals for a documented window,
    RECOMMENDED 30 days. A cursor older than the window, or one the server
    can no longer honor (for example after a restore, §8.7.2), gets
-   `cursor_expired` (§6.3). The client then calls without a cursor, and
-   drops from its copy every page that the new sync does not list.
+   `cursor_expired` (§6.3). A cursor the server did not issue, or cannot
+   read, gets `cursor_expired` too: the client's action is the same. The
+   client then calls without a cursor, and drops from its copy every page
+   that the new sync does not list.
 7. **Scope of the feed.** The feed covers pages only. Profile documents,
    extension data and audit entries are not in it.
+8. **Limit.** A result holds at most `limit` changes. A server MAY return
+   fewer, and MAY cap `limit` at a lower number of its own. A short result
+   is not the end of the feed: while `has_more` is `true`, the client
+   calls again with `next_cursor`.
+9. **Page ids.** In a context that declares `changes`, every page MUST
+   have an `id` (§5.2.1), and its summary carries it. A removal names its
+   page by `id` alone, so a client keys its copy by `id`.
+10. **Changes that have no commit.** A page can leave a caller's reach
+    without a commit: the caller's grant or access list entry narrows, or
+    the page's `expires` passes. The server lists that removal in the first
+    sync after it applies: the first call, or the calls that follow it
+    while `has_more` is `true`. Its position
+    relative to committed changes is not defined. Following `next_cursor`
+    still MUST NOT skip any change.
 
 An incremental export, when one is defined, uses the same cursor.
 
@@ -1158,7 +1182,8 @@ Behavior beyond the schemas:
 - **`memory_changes`** lists what changed since a cursor: pages that
   changed, and removals for pages the caller can no longer read (§5.8). It
   accepts `cursor` and `limit`, and returns `changes`, `next_cursor` and
-  `has_more`.
+  `has_more`. A result holds at most `limit` changes; when `has_more` is
+  `true` the client calls again (§5.8 item 8).
 - **`memory_write`** creates or replaces a page (§5.2.2, §5.4). With
   `expected_updated` it fails with `conflict` unless the stored `updated`
   matches.
@@ -1199,7 +1224,7 @@ arguments that are not an object.
 | `not_found` | The object does not exist, **or the caller may not know it exists** |
 | `forbidden` | The caller may see the object but lacks the right (with `required_scopes` when a scope is missing) |
 | `conflict` | `expected_updated` does not match, a case-only path collision (§5.1), or the path is taken by a page the caller cannot read (§5.2.2) |
-| `cursor_expired` | A `memory_changes` cursor is older than the server keeps removals for, or no longer valid (§5.8 item 6). The client syncs again from the start |
+| `cursor_expired` | A `memory_changes` cursor is older than the server keeps removals for, is no longer valid, or is not one the server issued or can read (§5.8 item 6). The client syncs again from the start |
 | `too_large` | Input or result exceeds a server limit |
 | `rate_limited` | Too many calls |
 | `locked` | The context's keys are not available for this request right now (§9.1.5) |
@@ -1395,7 +1420,10 @@ pushes to the host are both `kept`.
    item 5 says. A restore recreates every connection as `live`; the
    controller switches it to `kept` again (item 6).
 9. **Change feed.** Kept pages appear in `memory_changes` (§5.8) like any
-   other page, and pages a sync removes appear as removals.
+   other page, and pages a sync removes appear as removals. That is: a
+   kept page that a sync run deletes, and one deleted with its connection
+   (item 7), is a removal in the feed like any other deleted page (§5.8
+   item 4).
 
 ## 7. Scopes, consent and audit
 
@@ -1495,24 +1523,32 @@ feature:
 1. **Read, and only read.** A principal with `read` on any partition in
    `also_in` MUST be able to read the page as if it held `read` on the
    owner partition. The token's scopes and sensitivity still apply (§5.3
-   item 3). `propose`, `write` and `review` on the page are decided by the
-   owner partition alone: a right on a further partition never lets a
-   principal change the page, see its proposals or resolve its reviews
-   (§5.4).
+   item 3). `also_in` gives read access to principals with `read` on a
+   listed partition, and to no one else. `propose`, `write` and `review`
+   on the page are decided by the owner partition alone: a right on a
+   further partition never lets a principal change the page, see its
+   proposals or resolve its reviews (§5.4).
 2. **Listing a partition is a write to it.** Adding a partition to
    `also_in` puts the page in front of that partition's readers, so it
    requires `write` on the owner partition and `write` on the partition
    added. Removing one requires `write` on the owner partition. Without
-   these the write fails with `forbidden`. A change to `also_in` is a
-   change to the page: it goes through review where the owner partition
-   needs it (§5.4), takes effect when it is approved, and is audited with
+   these the write fails with `forbidden`. A principal with only
+   `propose` on the owner partition cannot change `also_in`: a proposal
+   that carries an `also_in` different from the list that principal is
+   shown (item 5), or any name for a new page, is refused with
+   `forbidden`. A change to `also_in` is a change to the page. It goes
+   through review only where a write by that principal to the owner
+   partition itself needs review (§5.4), and then takes effect when it is
+   approved; otherwise it takes effect at once. It is audited with
    `categories: ["memory", "partition"]`.
 3. **Valid values.** Each name is an existing partition of the context
    other than the owner, without repeats. Anything else, a name the caller
-   cannot read, or `also_in` in a context without the `partitions` feature,
-   MUST be rejected with `invalid_input`, with the same message in every
-   case (§5.3 item 5). An empty array clears the list. A server MUST NOT
-   drop the key silently (§5.2.2).
+   cannot read, or a non-empty `also_in` in a context without the
+   `partitions` feature, MUST be rejected with `invalid_input`, with the
+   same message in every case (§5.3 item 5). An empty array clears the
+   list; in a context without the `partitions` feature it is accepted and
+   has no effect. A server MUST NOT drop a non-empty `also_in` silently
+   (§5.2.2).
 4. **Updates keep what they do not name.** An update without `also_in`
    keeps the stored list, like `partition` (§5.2.2). An update with it
    changes only the names the caller can read; stored names the caller
@@ -1527,8 +1563,10 @@ feature:
    `context_brief` treat a page as readable when the caller has `read` on
    its owner partition or on a further one (§5.5 item 1). A partition
    filter (`partitions` in `memory_search`, `partition` in `memory_list`)
-   matches a page by its owner partition, or by a further partition the
-   caller can read. A page is never returned twice.
+   matches a page when the caller can read the partition it names and
+   that partition is the page's owner partition or one of its further
+   partitions. A caller who cannot read the owner partition never matches
+   the page by filtering on the owner. A page is never returned twice.
 7. **Removing a partition.** When a partition is deleted, the server
    removes its name from every `also_in`. When access to a further
    partition is taken from a principal, the pages it read only through
@@ -2435,9 +2473,10 @@ runtime: for example, the host's authorization server issues a token for a
 client no principal approved on a device, and the runtime answers 401.
 
 `e2e: true` MAY be declared only when V1 to V5 hold. An attested enclave
-the operator cannot read is not `device` custody; v0.3 has no value for it,
-so such a server declares what holds without relying on the enclave
-(deferred to v0.4).
+the operator cannot read is not `device` custody; v0.4 has no value for it,
+so such a server declares what holds without relying on the enclave. A
+value for it is planned for v0.5
+([#58](https://github.com/pcp-protocol/pcp/issues/58)).
 
 #### 9.1.5 Locked contexts
 

@@ -162,18 +162,20 @@ context uses.
 | MEM-25 | MUST | Every `memory_changes` result carries `changes`, `next_cursor` and `has_more` | 5.8, 6.2 | changes, v0.4 | S |
 | MEM-26 | MUST | A call without a cursor starts from the start: it lists the pages the caller can read | 5.8 | changes, v0.4 | S+ |
 | MEM-27 | MUST | A cursor carries no content | 5.8, 9.1.1 | changes, v0.4 | S+ |
-| MEM-28 | MUST | Changes are listed in the order the server committed them, and following `next_cursor` skips none | 5.8 | changes, v0.4 | S+ |
-| MEM-29 | MUST | A changed page appears with the summary `memory_list` returns for it, and with `changed_at` | 5.8 | changes, v0.4 | S+ |
+| MEM-28 | MUST | Changes are listed in the order the server committed them, and following `next_cursor` skips none. A removal that has no commit (a narrowed grant or access list, a passed `expires`) is listed in the first sync after it applies (the first call, or those that follow it while `has_more` is `true`); its position relative to committed changes is not defined | 5.8 | changes, v0.4 | S+ |
+| MEM-29 | MUST | A changed page is one object: the summary `memory_list` returns for it, with `changed_at` as a member of that same object, not nested, and without `reason` | 5.8 | changes, v0.4 | S+ |
 | MEM-30 | MUST | The feed shows changes only to pages the caller can read with the token it holds now: partition access and sensitivity apply as in retrieval | 5.8, 5.5 | changes, v0.4 | S+ |
 | MEM-31 | MUST | The feed lists `stale` and `archived` pages, with their `lifecycle` | 5.8 | changes, v0.4 | S+ |
 | MEM-32 | MUST | The feed lists no proposed or rejected revision; a page appears when a change to it is approved | 5.8 | changes, review, v0.4 | S+ |
 | MEM-33 | MUST | A page that was deleted, erased or is past `expires` is listed as a removal with reason `deleted`, `erased` or `expired` | 5.8, 8.10 | changes, v0.4 | S+ |
 | MEM-34 | MUST | A page the caller could read and can no longer read (moved to another partition, made sensitive, access or grant narrowed) is listed as a removal with reason `deleted` | 5.8, 5.3 | changes, v0.4 | S+ |
-| MEM-35 | MUST | A removal carries the page's `id`, the last `partition` the caller could read it in, `changed_at` and a `reason`, and never the path, the title or anything else of the page | 5.8 | changes, v0.4 | S+ |
+| MEM-35 | MUST | A removal carries the page's `id`, the last `partition` the caller could read it in, `changed_at` and a `reason`, and no other member: never the path, the title or anything else of the page | 5.8 | changes, v0.4 | S+ |
 | MEM-36 | MUST | No removal is listed for a page the caller could not read at some point after the position its cursor marks | 5.8 | changes, v0.4 | S+ |
-| MEM-37 | MUST | A cursor older than the window for removals, or one the server can no longer honor, gets `cursor_expired` | 5.8, 6.3 | changes, v0.4 | S+ |
+| MEM-37 | MUST | A cursor older than the window for removals, one the server can no longer honor, or one the server did not issue or cannot read gets `cursor_expired` | 5.8, 6.3 | changes, v0.4 | S+ |
 | MEM-38 | SHOULD | Removals are kept for a documented window, RECOMMENDED 30 days | 5.8 | changes, v0.4 | R |
 | MEM-39 | MUST | The feed covers pages only: profile documents, extension data and audit entries are not in it | 5.8 | changes, v0.4 | S+ |
+| MEM-40 | MUST | A `memory_changes` result holds at most `limit` changes; the server may return fewer or cap `limit`, and `has_more` tells the client to call again | 5.8, 6.2 | changes, v0.4 | S+ |
+| MEM-41 | MUST | In a context that declares `changes`, every page has an `id`, and every page summary in the feed carries it | 5.8 | changes, v0.4 | S+ |
 
 ## TOOL: Tool surface and MCP mechanics (SPEC §6)
 
@@ -200,6 +202,7 @@ context uses.
 | TOOL-19 | MUST | `export_create` bundles only what the token can read and returns a status and download link | 8.1 | export_create | S+ |
 | TOOL-20 | MUST | Only the controller, or a role it appointed for erasure, can use `erase_request` | 8.9.4 | erase_request | M |
 | TOOL-21 | MUST | `memory_changes` is listed when the context declares the `changes` feature | 1.4, 6.2 | changes, v0.4 | S |
+| TOOL-22 | SHOULD | A context that does not declare the `changes` feature does not list `memory_changes`, and answers a call to it as for an unknown tool | 5.8, 6.3 | all, v0.4 | S |
 
 ## SCOPE: Scopes, partitions and delegation (SPEC §7.1 to §7.4)
 
@@ -214,15 +217,15 @@ context uses.
 | SCOPE-07 | MUST | Delegated writes are stamped with `source.principal` and `source.on_behalf_of`, and their audit entries carry both | 7.4 | delegation | S+ |
 | SCOPE-08 | MUST | A principal with `read` on a partition in a page's `also_in` can read the page as if it held `read` on the owner partition: `memory_read`, `memory_search` and `memory_list` return it | 7.3 | partitions, v0.4 | S+ |
 | SCOPE-09 | MUST | `propose`, `write` and `review` on a page are decided by its owner partition alone: a right on a further partition never lets a principal change the page | 7.3 | partitions, v0.4 | S+ |
-| SCOPE-10 | MUST | `also_in` opens a page to no one else: a principal with `read` on neither the owner partition nor a partition the page lists cannot read, find or list it | 5.3, 7.3 | partitions, v0.4 | S+ |
+| SCOPE-10 | MUST | `also_in` gives read access to principals with `read` on a listed partition and to no one else: a principal with `read` on neither the owner partition nor a partition the page lists cannot read, find or list it | 7.3 | partitions, v0.4 | S+ |
 | SCOPE-11 | MUST | Adding a partition to `also_in` needs `write` on the owner partition and on the partition added, and removing one needs `write` on the owner partition; without them the write fails with `forbidden` | 7.3 | partitions, v0.4 | S+ |
 | SCOPE-12 | MUST | An `also_in` that names the owner partition, repeats a name, or names a partition that does not exist or that the caller cannot read is rejected with `invalid_input`, with the same message in every case, and is never dropped silently | 7.3 | partitions, v0.4 | S+ |
-| SCOPE-13 | MUST | `also_in` in a context without the `partitions` feature is rejected with `invalid_input`, never dropped silently | 7.3 | all, v0.4 | S+ |
+| SCOPE-13 | MUST | A non-empty `also_in` in a context without the `partitions` feature is rejected with `invalid_input`, never dropped silently; an empty array is accepted and has no effect | 7.3 | all, v0.4 | S+ |
 | SCOPE-14 | MUST | An update without `also_in` keeps the stored list; an empty array clears it | 7.3 | partitions, v0.4 | S+ |
 | SCOPE-15 | MUST | An update with `also_in` changes only the names the caller can read; stored names it cannot read are kept | 7.3 | partitions, v0.4 | S+ |
 | SCOPE-16 | MUST | A page is returned with its `partition`, and with only those names in `also_in` that the caller can read | 7.3 | partitions, v0.4 | S+ |
-| SCOPE-17 | MUST | A partition filter (`partitions` in `memory_search`, `partition` in `memory_list`) matches a page by its owner partition, or by a further partition the caller can read | 7.3 | partitions, v0.4 | S+ |
-| SCOPE-18 | MUST | A change to `also_in` goes through review where the owner partition needs it, and takes effect when it is approved | 7.3 | partitions, review, v0.4 | R |
+| SCOPE-17 | MUST | A partition filter (`partitions` in `memory_search`, `partition` in `memory_list`) matches a page when the caller can read that partition and it is the page's owner partition or one of its further partitions; a caller who cannot read the owner partition never matches the page by filtering on the owner | 7.3 | partitions, v0.4 | S+ |
+| SCOPE-18 | MUST | Changing `also_in` needs `write` on the owner partition: a proposal by a principal with only `propose` that carries a different `also_in` is refused with `forbidden`. The change goes through review only where a write by that principal to the owner partition itself needs review, and then takes effect when it is approved | 7.3 | partitions, review, v0.4 | S+ |
 | SCOPE-19 | MUST | Deleting a partition removes its name from every `also_in` | 7.3 | partitions, v0.4 | M |
 | SCOPE-20 | MUST | When a principal loses access to a further partition, the pages it read only through that partition leave its reach at once | 7.3 | partitions, v0.4 | M |
 | SCOPE-21 | MUST | A page is never copied into a further partition's store to serve it; its indexes, embeddings and caches are content of the owner partition | 7.3, 5.5 | partitions, v0.4 | R |
@@ -408,4 +411,4 @@ with `--connection <id>` against a context that has one, or check by hand.
 | CONN-30 | MUST | Only the controller switches a connection from `live` to `kept`, explicitly, and the switch is audited | 6.7 | connections, v0.4 | M |
 | CONN-31 | MUST | Removing a connection with kept data offers deletion, by default, and says what happens | 6.7 | connections, v0.4 | M |
 | CONN-32 | MUST | A restore recreates every connection as `live` | 6.7 | connections, v0.4 | M |
-| CONN-33 | MUST | Pages kept from a connection appear in `memory_changes` like any other page, and pages a sync removes appear as removals | 6.7 | connections, changes, v0.4 | S+ |
+| CONN-33 | MUST | Pages kept from a connection appear in `memory_changes` like any other page; a kept page that a sync run deletes, or that is deleted with its connection, is listed as a removal like any other deleted page | 6.7 | connections, changes, v0.4 | S+ |
