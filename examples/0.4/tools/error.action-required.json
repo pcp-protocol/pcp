@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "action_required",
+    "message": "Notion (work) needs to be reconnected in your PCP host.",
+    "connection": "notion2"
+  }
+}

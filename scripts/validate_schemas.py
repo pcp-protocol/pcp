@@ -11,7 +11,10 @@ Draft 2020-12, then validates every example under examples/<version>/:
   memory/*.md           frontmatter against memory.page.schema.json
   audit/*.jsonl         each line against audit.entry.schema.json
   tools/<tool>_<input|output>*.json  against tools.schema.json#/$defs/<tool>_<input|output>
+  tools/error*.json, tools/connection_meta*.json  against those tools.schema.json $defs
   connections/*.json    against connection.schema.json
+  resource_metadata/*.json  against resource.metadata.schema.json
+  import/*.json         against export.manifest.schema.json#/$defs/import_report
   export/<archive>/     every check of SPEC §8.3 (see check_archive below)
 
 Without an argument it checks every version under schemas/, in order. A
@@ -112,8 +115,12 @@ def target(path):
         return "audit.entry.schema.json", None
     if kind == "connections":
         return "connection.schema.json", None
+    if kind == "resource_metadata":
+        return "resource.metadata.schema.json", None
+    if kind == "import":
+        return "export.manifest.schema.json", "/$defs/import_report"
     if kind == "tools":
-        m = re.match(r"([a-z_]+?_(?:input|output))", stem)
+        m = re.match(r"([a-z_]+?_(?:input|output)|error|connection_meta)(?=\.|$)", stem)
         return "tools.schema.json", f"/$defs/{m.group(1)}"
     raise ValueError(f"no schema for {kind}")
 
@@ -242,6 +249,9 @@ def check_archive(root, schemas, registry, keys):
         validate("memory.page.schema.json", fm, label)
         if fm.get("partition", "default") not in known_partitions:
             bad(f"{label}: partition {fm.get('partition')!r} is not in context.json")
+        for name in fm.get("also_in", []):
+            if name not in known_partitions or name == fm.get("partition", "default"):
+                bad(f"{label}: also_in names {name!r}, which is the owner or not in context.json (SPEC §7.3)")
         named.update(principals_named(fm))
         return fm
 
