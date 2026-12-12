@@ -168,7 +168,7 @@ Conformance:
 - Requirements and checks for the other merged changes: the change feed,
   further partitions and key custody. They come before the release
   candidate.
-- Migration notes from v0.3.
+- [Migration notes](docs/migrating-0.3-to-0.4.md) from v0.3.
 
 **Done when:** every issue in the milestone is closed or moved with a
 reason, the suite passes on the reference server, and each new requirement
