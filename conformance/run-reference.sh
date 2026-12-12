@@ -35,8 +35,8 @@ V04="--pcp-version 0.4 --allow-writes --allow-register"
 CONN_HOOK="--connection-hook $BASE/dana/test/connections"
 # Requirement ids new in v0.4, by the run that checks them.
 CONN_IDS="CONN-01,CONN-02,CONN-03,CONN-04,CONN-05,CONN-06,CONN-07,CONN-08,CONN-09,CONN-11,CONN-13,CONN-17,CONN-26,CONN-28"
-ALSO_IDS="SCOPE-08,SCOPE-09,SCOPE-10,SCOPE-11,SCOPE-12,SCOPE-13,SCOPE-14,SCOPE-15,SCOPE-16,SCOPE-17,MEM-23,MEM-24,AUD-07,KEY-23,KEY-24"
-FEED_IDS="TOOL-21,MEM-25,MEM-26,MEM-27,MEM-28,MEM-29,MEM-30,MEM-31,MEM-32,MEM-33,MEM-34,MEM-35,MEM-36,MEM-37,MEM-39"
+ALSO_IDS="SCOPE-08,SCOPE-09,SCOPE-10,SCOPE-11,SCOPE-12,SCOPE-13,SCOPE-14,SCOPE-15,SCOPE-16,SCOPE-17,SCOPE-18,MEM-23,MEM-24,AUD-07,KEY-23,KEY-24"
+FEED_IDS="TOOL-21,MEM-25,MEM-26,MEM-27,MEM-28,MEM-29,MEM-30,MEM-31,MEM-32,MEM-33,MEM-34,MEM-35,MEM-36,MEM-37,MEM-39,MEM-40,MEM-41"
 
 cd "$HERE"
 "$PY" -m pcp_conformance self-check
@@ -52,7 +52,7 @@ echo "== connections (v0.4 checks, personal context, test connections from the h
 echo "== further partitions (v0.4 checks, team context: also_in and a partition's own encryption)"
 "$PY" -m pcp_conformance run $TEAM $V04 --only "$ALSO_IDS"
 echo "== no change feed (v0.4 checks, personal context: also_in without partitions; the feed is not declared)"
-"$PY" -m pcp_conformance run $PERSONAL $V04 --only "SCOPE-13,TOOL-21"
+"$PY" -m pcp_conformance run $PERSONAL $V04 --only "SCOPE-13,TOOL-21,TOOL-22"
 stop
 
 # The change feed is a v0.4 feature that the 0.3 discovery schema does not know,
