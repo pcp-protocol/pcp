@@ -1,0 +1,18 @@
+{
+  "path": "operations/lab-safety",
+  "body": "1. Goggles on in the wet lab.\n",
+  "frontmatter": {
+    "title": "Lab safety rules",
+    "partition": "operations",
+    "also_in": [
+      "research",
+      "onboarding"
+    ],
+    "relations": [
+      {
+        "rel": "supersedes",
+        "target": "operations/lab-safety-2025"
+      }
+    ]
+  }
+}

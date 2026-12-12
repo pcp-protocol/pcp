@@ -1,0 +1,4 @@
+{"id":"d-1","at":"2026-11-30T08:00:00Z","principal":"human:dana","channel":"mcp","action":"connection.data","categories":["conn.notion2"],"outcome":"ok"}
+{"id":"d-2","at":"2026-11-30T09:00:00Z","principal":"human:dana","channel":"import","action":"import.reference","categories":["memory"],"outcome":"ok"}
+{"id":"d-3","at":"2026-11-30T09:10:00Z","principal":"human:dana","channel":"management","action":"grant.narrow","categories":["grant"],"outcome":"ok"}
+{"id":"d-5","at":"2026-11-30T09:50:00Z","principal":"human:dana","channel":"mcp","action":"memory_read","categories":["memory"],"outcome":"unavailable"}

@@ -1,0 +1,16 @@
+{
+  "pages": [
+    {
+      "path": "operations/lab-safety",
+      "id": "pg-77",
+      "title": "Lab safety rules",
+      "updated": "2026-11-20T09:00:00Z",
+      "type": "procedural",
+      "partition": "operations",
+      "also_in": [
+        "research"
+      ],
+      "lifecycle": "active"
+    }
+  ]
+}

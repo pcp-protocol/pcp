@@ -1,0 +1,9 @@
+{
+  "mode": "import",
+  "import_as": "approved",
+  "status": "complete",
+  "counts": {
+    "created": 12,
+    "revised": 3
+  }
+}

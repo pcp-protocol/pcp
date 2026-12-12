@@ -1,0 +1,15 @@
+{
+  "pcp_version": "0.3",
+  "kind": "work",
+  "controller_type": "human",
+  "mcp_endpoint": "https://host.example/pcp/dana-work/mcp",
+  "resource_metadata": "https://host.example/.well-known/oauth-protected-resource/pcp/dana-work/mcp",
+  "encryption": {
+    "key_custody": "user",
+    "readable_by": [
+      "principals",
+      "host_in_request"
+    ],
+    "e2e": false
+  }
+}
