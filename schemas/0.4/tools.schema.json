@@ -542,13 +542,14 @@
       }
     },
     "page_change": {
-      "description": "A page that changed: the memory_list summary and changed_at (SPEC §5.8 item 2).",
+      "description": "A page that changed: the memory_list summary and changed_at (SPEC §5.8 item 2). In a context with the changes feature every page has an id, and its summary carries it (SPEC §5.8 item 9).",
       "allOf": [
         {
           "$ref": "#/$defs/page_summary"
         }
       ],
       "required": [
+        "id",
         "changed_at"
       ],
       "properties": {

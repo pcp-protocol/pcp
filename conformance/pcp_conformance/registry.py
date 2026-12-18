@@ -13,10 +13,10 @@ _DATA = pathlib.Path(__file__).resolve().parent / "data"
 ROOT = _DATA if _DATA.is_dir() else pathlib.Path(__file__).resolve().parents[2]
 REQUIREMENTS_DOC = ROOT / "docs" / "conformance.md"
 
-# The PCP versions the suite knows. A requirement tagged `v0.4` in its profile
-# cell is new in v0.4; a run for v0.3 leaves it out.
+# The PCP versions the suite knows, and the current one. A requirement tagged
+# `v0.4` in its profile cell is new in v0.4; a run for v0.3 leaves it out.
 VERSIONS = ("0.3", "0.4")
-DEFAULT_VERSION = "0.3"
+DEFAULT_VERSION = "0.4"
 
 ROW = re.compile(r"^\|\s*([A-Z]+-\d+)\s*\|\s*(MUST|SHOULD)\s*\|(.*?)\|\s*([\d., ]+)\s*\|\s*([^|]+?)\s*\|\s*([A-Z+]+)\s*\|\s*$")
 

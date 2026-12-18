@@ -12,7 +12,7 @@ A real deletion and a cursor that expired need a test hook (--changes-hook);
 the reference server offers one in --test-mode (conformance/README.md). A
 cursor the server never issued needs none.
 
-SPEC §5.8 item 2 fixes the shape of a change, as the draft schemas of v0.4
+SPEC §5.8 item 2 fixes the shape of a change, as the schemas of v0.4
 do: one JSON object, which is a removal when it has `reason` (and then has
 `id`, `partition`, `changed_at` and `reason`, nothing else) and a page when
 it has `path` (the summary memory_list returns, with `changed_at` beside its

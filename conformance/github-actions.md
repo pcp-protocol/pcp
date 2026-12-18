@@ -7,6 +7,8 @@ can link to a report from a real build.
 
 The workflow file is [`ci/pcp-conformance.yml`](ci/pcp-conformance.yml). It
 uses the one-command install described in the [suite README](README.md#install).
+The suite checks the PCP version your server announces in its context
+document: v0.4 by default, and v0.3 for a server that still emits `"0.3"`.
 
 ## Use it
 
@@ -50,7 +52,9 @@ does not run the checks that need more than that:
 | To run | Add to the `pcp-conformance run` command |
 |---|---|
 | Audience binding and separation of two contexts (AUTH-25, CTX-06) | `--other-endpoint URL` for a second throwaway context of the same person |
-| Team checks (partitions, review) | `--second-login NAME --private-partition P`, and `--profile team` |
+| Team checks (partitions, review, further partitions) | `--second-login NAME --private-partition P`, and `--profile team` |
+| Connection checks that need a connection to come and go (CONN-07, 08, 09, 13, 17, 28) | `--connection-hook URL`, if your server offers the test hook; `--connection ID` for the checks that only need a connection to be there |
+| The two change-feed cases no tool can set up (MEM-33 `deleted`, MEM-37 past the window) | `--changes-hook URL`, if your server offers the test hook |
 | Delegation | `--delegated-token T` |
 | Rate limiting (SEC-01) | `--allow-load`, against a test deployment only |
 | Key custody under `user` custody (KEY-05) | `--scan-path DIR` for the server's data directory |

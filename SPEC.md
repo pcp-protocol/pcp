@@ -1,77 +1,65 @@
-# PCP Specification: v0.3
+# PCP Specification: v0.4
 
 **Portable Context Protocol: format and server behavior**
 
-Status: v0.3, request for comments · License: Apache 2.0 · Last updated: 2026-10-20
+Status: v0.4, release candidate 1 (v0.4-rc1), request for comments · License: Apache 2.0 · Last updated: 2026-12-09
 
 PCP is pre-1.0: a later v0.x may change what this version says, with
-migration notes (Appendix B). A server implementing this version emits
-`"pcp_version": "0.3"`. The previous text is the git tag
-[`v0.2-draft`](https://github.com/pcp-protocol/pcp/tree/v0.2-draft).
+migration notes (Appendix C for this version). A server that meets all of
+this version emits `"pcp_version": "0.4"` (§2.6). This text is a release
+candidate: it is open for comment for at least 14 days before it is tagged
+([`GOVERNANCE.md`](GOVERNANCE.md)). The previous version is the git tag
+[`v0.3`](https://github.com/pcp-protocol/pcp/tree/v0.3).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be
 interpreted as in RFC 2119 and RFC 8174 when they appear in capitals.
 
 **Versioning.** A server emits the `pcp_version` it implements (§2.6). Schemas are
 versioned by path: every schema for this version has the `$id`
-`https://pcp-protocol.github.io/pcp/schemas/0.3/<file>` and lives in
-[`schemas/0.3/`](schemas/0.3/). Examples that validate against them are in
-[`examples/0.3/`](examples/0.3/); run `python3 scripts/validate_schemas.py`
-to check both. The MCP extension id of PCP is `io.github.pcp-protocol/pcp`.
+`https://pcp-protocol.github.io/pcp/schemas/0.4/<file>` and lives in
+[`schemas/0.4/`](schemas/0.4/). Examples that validate against them are in
+[`examples/0.4/`](examples/0.4/); run `python3 scripts/validate_schemas.py`
+to check both. The schemas and examples of v0.3 stay, unchanged, in
+[`schemas/0.3/`](schemas/0.3/) and [`examples/0.3/`](examples/0.3/). The MCP
+extension id of PCP is `io.github.pcp-protocol/pcp`.
 
-### Changes from v0.2
+### Changes from v0.3
 
-- A context has a **kind** (`personal`, `work`, `team`), one **controller**,
-  and typed **principals** (§1). A personal context is a team of one and
-  needs none of the team features.
-- Discovery has a JSON Schema, a root document for multi-context hosts with
-  a context URL template, `kind`, a conformance claim, and an `encryption`
-  vocabulary built on key custody. `sse_endpoint` is gone (§2).
-- Team contexts MAY have a team profile. `profile_update` is an RFC 7396
-  merge patch. Empty profiles and reserved namespaces are defined (§4).
-- Memory pages have a path grammar, a frontmatter JSON Schema, RFC 3339 UTC
-  timestamps, transaction time, retention, partitions, review state and
-  server-stamped provenance. Retrieval is implementation-defined with
-  required behaviors (§5).
-- Tools are renamed to `<part>_<verb>` and gain titles, annotations, output
-  schemas and `isError` failures. New: `memory_propose`, `review_list`,
-  `review_resolve`, `partition_list`, `audit_list`. Slots are reserved for
-  documents and handoffs extensions (§6).
-- New scopes `memory:propose`, `memory:review`, `memory.sensitive:write`,
-  `profile.team:*` and `audit:read`, a written-out hierarchy, the partition
-  ACL rule, delegated reads, and an audit entry schema without content (§7).
-- Export, import and erasure are specified (§8): an archive layout with a
-  checkable manifest (SHA-256 for every file, counts, declared omissions),
-  a context descriptor with principals, partitions and access lists,
-  archive-level and file-level encryption declarations, restore and import
-  modes with conflict, idempotency and mapping rules, a round-trip
-  guarantee, erasure with a receipt, and retention of expired pages. New
-  optional tools `export_create` and `erase_request`, and the scope
-  `erase:write`.
-- Authorization follows MCP 2025-11-25 and 2026-07-28 (§3): protected
-  resource metadata per context with `resource` equal to the MCP endpoint,
-  the 401 challenge, CIMD preferred and DCR optional, one context per token
-  (RFC 8707), grants with stable ids that survive refresh, step-up with 403
-  `insufficient_scope`, `iss` in authorization responses, a consent screen
-  that names the context, its kind and the account, and Enterprise-Managed
-  Authorization for organization sign-in. Discovery gains
-  `resource_metadata`, `controller_type` and `alternate_endpoints`, and
-  `authorization_server` is deprecated (§2.3, §2.5).
-- Each `key_custody` value has a checklist (§9.1), with rules for recovery
-  and escrow, rotation, key loss, locked contexts, and export and erasure
-  under each custody.
-- Work and personal contexts: who controls them, identity binding, how they
-  stay apart, and offboarding, with a new `principal` erasure kind (§9.2).
-- A security baseline: endpoints, a localhost profile, per-context
-  isolation, framing of returned content, and routes to a context including
-  overlay networks (§9.3 to §9.8). MCP mechanics (extension declaration,
-  instructions, caching) are in §6.6.
-- Conformance has two profiles, Personal and Team, a requirements list with
-  stable ids ([`docs/conformance.md`](docs/conformance.md)) and a runnable
-  suite ([`conformance/`](conformance/)) (§10). §11 lists the questions left
-  for v0.4.
-- Appendix A maps an open-source team memory server onto PCP. Appendix B
-  says how to migrate from v0.2.
+- **Connections** have rules. Public discovery of a personal context no
+  longer lists what the person linked (§2.3). A `conn.<id>` scope is
+  granted only for a connection that is there (§7.1). Connection ids are
+  stable, and a context can have several connections of one type (§6.4).
+  A connection that needs the person answers `action_required` (§6.3). The
+  host writes the titles and descriptions of connection tools (§6.4). Each
+  connection is `live` or `kept`, and what a host keeps is content, for
+  encryption, export and erasure (§6.7, §9.1.1). Connections in an archive
+  have a schema (§8.5).
+- **Key custody.** Under `device` custody a grant counts only once a
+  principal approves it on a device (V5), and "a principal's device" is
+  defined (§9.1.4). A partition can have its own custody (§2.4, §9.1.9),
+  with a rule for who may hold the keys of a sealed partition in a context
+  an organization controls (§9.2.5).
+- **A change feed.** A context that declares the `changes` feature offers
+  `memory_changes`, so a client that keeps its own copy can ask what
+  changed, removals included. `cursor_expired` is its error code (§5.8).
+- **Further partitions.** A page keeps one owner partition and can give
+  further partitions read access with `also_in` (§5.3, §7.3).
+- **Reference imports.** A bulk import can land as reference pages and not
+  as proposals, with `import_as` (§8.7.3).
+- **Narrowing a grant** without a new consent (§3.4 item 10).
+- **`pcp_context`.** The protected resource metadata names the context
+  document, so a client that was given only the endpoint URL finds it
+  before consent (§2.5, §3.2).
+- **Versions.** What `pcp_version` means on the wire, and what a release
+  may change (§2.6).
+- **Extension schemas** for `pcp.residency`, `pcp.legal`, `pcp.family`,
+  `pcp.finance` and `pcp.home` (§4.5).
+- The allowance to accept v0.2 dotted tool names has ended (§6.1 item 3).
+- **Conformance.** [`docs/conformance.md`](docs/conformance.md) has 292
+  requirements, 95 of them new in this version, and suite 0.4 checks them
+  (§10). §11 lists the questions left for v0.5 and later.
+- Appendix C says what a v0.3 server or client changes for v0.4. Appendix
+  B says how v0.3 changed v0.2.
 
 ---
 
@@ -203,7 +191,7 @@ GET /.well-known/pcp.json
 
 ```json
 {
-  "pcp_version": "0.3",
+  "pcp_version": "0.4",
   "kind": "personal",
   "controller_type": "human",
   "mcp_endpoint": "https://ctx.example.com/mcp",
@@ -237,7 +225,7 @@ A host MAY serve many contexts under distinct base URLs, for example
 
 ```json
 {
-  "pcp_version": "0.3",
+  "pcp_version": "0.4",
   "multi_context": true,
   "context_url_template": "https://host.example/pcp/{context}"
 }
@@ -248,12 +236,12 @@ else in this specification applies per context, not per origin.
 
 ### 2.3 Fields
 
-Schema: [`schemas/0.3/discovery.schema.json`](schemas/0.3/discovery.schema.json).
+Schema: [`schemas/0.4/discovery.schema.json`](schemas/0.4/discovery.schema.json).
 Clients MUST ignore fields they do not understand.
 
 | Field | Context doc | Root doc | Meaning |
 |---|---|---|---|
-| `pcp_version` | REQUIRED | REQUIRED | The PCP version the server implements: `"0.3"` (§2.6) |
+| `pcp_version` | REQUIRED | REQUIRED | The PCP version the server implements: `"0.4"` (§2.6) |
 | `kind` | REQUIRED | absent | `personal`, `work` or `team` (§1.2) |
 | `controller_type` | REQUIRED for `work`, OPTIONAL otherwise | absent | `human` or `org`: the type of the context's controller (§1.2, §9.2). MUST be `human` for a personal context |
 | `mcp_endpoint` | REQUIRED | absent | The context's MCP Streamable HTTP endpoint. It is also the context's OAuth resource identifier (§3.2) |
@@ -693,7 +681,8 @@ supplied by the client itself and is not verified.
     requests a partition list in OAuth (RFC 9396) is an open question
     (§11).
 
-Sender-constrained tokens (DPoP) are deferred to v0.4.
+Sender-constrained tokens (DPoP) are not part of this version. They are
+planned for v0.5 (§11).
 
 ### 3.5 Step-up and insufficient scope
 
@@ -799,7 +788,7 @@ and work contexts) or the **team profile** (team contexts). Discovery
 ### 4.1 Core profile (`profile.core`)
 
 The core profile is a single JSON document conforming to
-[`schemas/0.3/profile.core.schema.json`](schemas/0.3/profile.core.schema.json).
+[`schemas/0.4/profile.core.schema.json`](schemas/0.4/profile.core.schema.json).
 It is intentionally small and contains only low-sensitivity, high-utility
 fields:
 
@@ -812,13 +801,13 @@ fields:
 - `ai_instructions`: free-text standing instructions to any assistant
 
 Every server MUST support `profile.core` for personal and work contexts.
-The schema's `pcp_version` accepts every version a v0.3 server accepts
-(`0.1`, `0.2`, `0.3`).
+The schema's `pcp_version` accepts every version a v0.4 server accepts
+(`0.1`, `0.2`, `0.3`, `0.4`).
 
 ### 4.2 Team profile (`profile.team`)
 
 A team context MAY have a team profile conforming to
-[`schemas/0.3/profile.team.schema.json`](schemas/0.3/profile.team.schema.json):
+[`schemas/0.4/profile.team.schema.json`](schemas/0.4/profile.team.schema.json):
 the team's `name`, `purpose`, `controller`, `members` (principals with an
 optional display name and server-defined role), working `languages`,
 `timezone` and `ai_instructions`. A team context MAY instead have no profile
@@ -859,7 +848,7 @@ its own JSON Schema, its own OAuth scope pair (`profile.<ns>:read` and
 
 | Namespace | Contents (summary) | Sensitivity | Schema |
 |---|---|---|---|
-| `pcp.health` | Conditions, medications, allergies, providers, insurance | Special category | [Draft](schemas/0.3/pcp.health.schema.json) |
+| `pcp.health` | Conditions, medications, allergies, providers, insurance | Special category | [Draft](schemas/0.4/pcp.health.schema.json) |
 | `pcp.legal` | Legal matters, contracts of record, attorney contacts | High | [Draft](schemas/0.4/pcp.legal.schema.json) |
 | `pcp.family` | Family structure, dependents, important dates, emergency contacts | High | [Draft](schemas/0.4/pcp.family.schema.json) |
 | `pcp.residency` | Citizenship(s), visas, residency status, tax residency | Special category | [Draft](schemas/0.4/pcp.residency.schema.json) |
@@ -925,7 +914,7 @@ A server MUST NOT require or generate it.
 
 ### 5.2 Frontmatter
 
-Schema: [`schemas/0.3/memory.page.schema.json`](schemas/0.3/memory.page.schema.json).
+Schema: [`schemas/0.4/memory.page.schema.json`](schemas/0.4/memory.page.schema.json).
 Frontmatter is validated as the JSON data model of YAML 1.2's core schema:
 timestamps are strings, never native date types.
 
@@ -1218,13 +1207,14 @@ unchanged.
 2. A connection's tools are `<connection-id>_<verb>`. Connection ids match
    `[a-z][a-z0-9]{0,15}` (no underscore, so the name splits cleanly) and MUST
    NOT equal a reserved part.
-3. In v0.3 a server MAY accept the v0.2 dotted names (`memory.search`) in
-   `tools/call`, but MUST NOT list them in `tools/list`. This allowance ends
-   in v0.4.
+3. A server MUST NOT list the v0.2 dotted names (`memory.search`) in
+   `tools/list`. v0.3 allowed a server to accept them in `tools/call`. That
+   allowance ended with v0.4: a dotted name is not a tool of this version,
+   and a call to one is answered as for any unknown tool (§6.3).
 
 ### 6.2 Standard tools
 
-Input and output schemas: [`schemas/0.3/tools.schema.json`](schemas/0.3/tools.schema.json).
+Input and output schemas: [`schemas/0.4/tools.schema.json`](schemas/0.4/tools.schema.json).
 A server uses `$defs/<tool>_input` as a tool's `inputSchema` and
 `$defs/<tool>_output` as its `outputSchema`.
 
@@ -1387,7 +1377,7 @@ is, for example "Notion (work)", when a context has two of one type.
 Connection tools are namespaced by connection id (`notes_search`,
 `email_search_threads`, `tasks_create`) and gated by `conn.<id>:read` and
 `conn.<id>:write`. Their annotations set `openWorldHint: true`. Connection
-tool schemas are out of scope for v0.3 (each type of connection documents
+tool schemas are out of scope for v0.4 (each type of connection documents
 its own), but the naming and scope-gating rules are normative.
 
 **The host writes what the model reads.** A client's model reads tool
@@ -1437,7 +1427,7 @@ MUST still respect partitions, sensitivity and the audit rules.
 1. **Extension declaration.** A server declares PCP in its MCP
    capabilities as the extension `io.github.pcp-protocol/pcp` (in
    `capabilities.extensions` where the revision has it, otherwise in
-   `capabilities.experimental`), with `{"pcp_version": "0.3"}` and the URL
+   `capabilities.experimental`), with `{"pcp_version": "0.4"}` and the URL
    of the context document as `discovery`.
 2. **Instructions.** The server SHOULD send `instructions` (in the
    `initialize` result up to 2025-11-25, and in `server/discover` from
@@ -1608,7 +1598,7 @@ principal and partition.
   deny: a principal has no right on a partition until it is granted.
 
 - The access list is server state, administered by the controller or the
-  roles it appoints. It is not expressed in OAuth scopes in v0.3.
+  roles it appoints. It is not expressed in OAuth scopes in v0.4.
 - The server MUST enforce it in the data query itself (§5.5 item 1).
 - Changes to the access list are audited (`categories: ["partition"]`).
 
@@ -1700,7 +1690,7 @@ list.
   surface.
 
 Each audit entry conforms to
-[`schemas/0.3/audit.entry.schema.json`](schemas/0.3/audit.entry.schema.json):
+[`schemas/0.4/audit.entry.schema.json`](schemas/0.4/audit.entry.schema.json):
 `id`, `at`, `principal`, `on_behalf_of`, `client`, `grant`, `channel`
 (`mcp`, `management`, `import`, `export`, `system`), `action` (the tool name
 or a management action), `categories`, `partitions`, `outcome`, `counts`,
@@ -1825,7 +1815,7 @@ connections/<id>.json         connection configuration (§8.5)
    `history/<path>/`, numbered from 1 for the oldest, and list them in
    `memory.history`.
 5. **Context descriptor.** `context.json` conforms to
-   [`schemas/0.3/export.context.schema.json`](schemas/0.3/export.context.schema.json).
+   [`schemas/0.4/export.context.schema.json`](schemas/0.4/export.context.schema.json).
    It lists every principal, including removed principals that any file in
    the archive names, and every partition with its access list (§7.3) and
    its own `encryption`, if it has one (§9.1.9). In a
@@ -1853,7 +1843,7 @@ connections/<id>.json         connection configuration (§8.5)
 
 ### 8.3 Manifest
 
-Schema: [`schemas/0.3/export.manifest.schema.json`](schemas/0.3/export.manifest.schema.json).
+Schema: [`schemas/0.4/export.manifest.schema.json`](schemas/0.4/export.manifest.schema.json).
 The manifest is the one file the archive does not list; it is the root of
 the checks. An exporter MUST produce, and an importer MUST verify before
 writing anything, all of the following:
@@ -1892,8 +1882,9 @@ writing anything, all of the following:
    `false`.
 
 [`scripts/validate_schemas.py`](scripts/validate_schemas.py) runs checks 1
-to 6 on the example archives in [`examples/0.3/export/`](examples/0.3/export/).
-Signed manifests are deferred to v0.4.
+to 6 on the example archives in [`examples/0.4/export/`](examples/0.4/export/).
+Signed manifests are not part of this version. They are planned for v0.5
+(§11).
 
 ### 8.4 Encryption
 
@@ -1988,15 +1979,15 @@ Archives use the §2.4 vocabulary in two declarations.
 1. `pcp_version` in the manifest is the PCP version whose rules the
    content follows. An exporter writes the version it implements and does
    not write older formats.
-2. `manifest_version` versions the archive layout: `"2"` for v0.3. Any
-   change to the layout or the manifest increments it.
+2. `manifest_version` versions the archive layout: `"2"` for v0.3 and
+   v0.4. Any change to the layout or the manifest increments it.
 3. An importer MUST check both before writing anything, and MUST reject an
    archive whose versions it does not support with a report that names
    them. It SHOULD accept archives of the previous PCP version, converting
-   them as that version's migration notes say (Appendix B). v0.2
-   defined no archive, so a v0.3 importer has none to convert; v0.2 page
+   them as the migration notes say (Appendix C for an archive of v0.3).
+   v0.2 defined no archive, so no importer has one to convert; v0.2 page
    frontmatter found in other tools' folders is handled by §8.7.3 item 8.
-4. Schemas are versioned by path (`schemas/0.3/`), so an archive validates
+4. Schemas are versioned by path (`schemas/0.4/`), so an archive validates
    against the schemas of its own `pcp_version`.
 
 ### 8.7 Import
@@ -2287,7 +2278,7 @@ on its management surface.
 
 #### 8.9.3 Receipt
 
-Schema: [`schemas/0.3/erasure.receipt.schema.json`](schemas/0.3/erasure.receipt.schema.json).
+Schema: [`schemas/0.4/erasure.receipt.schema.json`](schemas/0.4/erasure.receipt.schema.json).
 A receipt holds the kind, the requester, the request and completion
 times, counts per store, residue per store, the propagation result per
 store and a status:
@@ -3046,8 +3037,8 @@ A server claims conformance per context, by profile:
   optional features of §1.4 is required.
 - **Team**, for team contexts: the same without `profile.core`; `profile.team`
   when the context has one; and each optional feature the context declares in
-  `features` (`partitions`: §5.3, §7.3; `review`: §5.4; `delegation`: §7.4),
-  with its tools.
+  `features` (`partitions`: §5.3, §7.3; `review`: §5.4; `delegation`: §7.4;
+  `changes`: §5.8), with its tools.
 
 Extensions, connections and the optional tools (`export_create`,
 `erase_request`, `review_resolve`) are not required; a server that offers
@@ -3108,8 +3099,8 @@ the date of the run, where the report can be read, how the `M` and `R`
 requirements were checked, and which SHOULD requirements are not met. For
 example:
 
-> *Implements PCP v0.3, Personal profile, for every context it hosts.
-> Conformance suite 0.3.0, run 2026-11-02 (report linked). Management and
+> *Implements PCP v0.4, Personal profile, for every context it hosts.
+> Conformance suite 0.4.0, run 2027-01-18 (report linked). Management and
 > review items checked by the maintainers; key custody evidence in
 > SECURITY.md. Not met: AUTH-18 (no CIMD yet). Round trip verified with
 > \<another implementation\>.*
@@ -3121,37 +3112,44 @@ itself. Only a cross-implementation round trip (§8.8 item 2, IMP-08) tests
 what PCP is for. A claim SHOULD name an independent implementation whose
 archives the server has restored, and that has restored the server's.
 
-## 11. Open questions for v0.4
+## 11. Open questions for v0.5 and later
 
-- **Federation:** can two contexts share scoped context with each other, for
-  example within a family?
+v0.4 leaves these open. [`ROADMAP.md`](ROADMAP.md) sorts them into
+versions: v0.5 unless an item says otherwise.
+
+- **Federation** (v0.6): can two contexts share scoped context with each
+  other, for example within a family?
 - **Connections:** schemas for connection tools.
-- **Reserved namespaces:** writing the schemas for `pcp.residency`,
-  `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home`, which stay empty
-  until then (§4.6 rule 5).
 - **Memory conflicts:** whether client-side resolution through `relations`
-  (§5.2) is enough, or a server needs a normative merge and supersession rule.
+  (§5.2) is enough, or a server needs a normative merge and supersession
+  rule ([#42](https://github.com/pcp-protocol/pcp/issues/42)).
 - **Pages in several partitions:** a page can give further partitions `read`
   (§7.3). Whether any of them needs more than `read` is open: some team
-  servers file one item under
-  several scopes, and a page has one partition today.
-- **Sealed partitions over MCP:** how a client reads and writes the pages
-  of a partition under `device` custody (§9.1.9) in a context whose MCP
-  endpoint the host serves.
+  servers file one item under several scopes, and a page has one owner
+  partition.
+- **Sealed pages:** how a client reads and writes the pages of a partition
+  under `device` custody (§9.1.9) in a context whose MCP endpoint the host
+  serves ([#86](https://github.com/pcp-protocol/pcp/issues/86)), and how a
+  new device gets their keys
+  ([#95](https://github.com/pcp-protocol/pcp/issues/95)).
 - **Encryption:** searchable encryption, and a custody value for runtimes in
-  attested enclaves that the operator cannot read (§9.1.4).
-- **Tokens:** sender-constrained tokens (DPoP), and per-partition grants
-  carried in OAuth (RFC 9396 rich authorization requests).
-- **Archives:** signed manifests or detached signatures (§8.3).
+  attested enclaves that the operator cannot read (§9.1.4,
+  [#58](https://github.com/pcp-protocol/pcp/issues/58)).
+- **Tokens:** sender-constrained tokens (DPoP, §3.4), and per-partition
+  grants carried in OAuth (RFC 9396 rich authorization requests).
+- **Archives:** signed manifests or detached signatures (§8.3), and an
+  incremental export (§5.8, v0.6).
 - **Management surface:** standardizing the informative draft in
   [`docs/management-api.md`](docs/management-api.md).
 - **Extensions:** registrations for the shared documents and handoffs slots
-  (§6.5), written by the implementers who need them.
-- **Alignment:** if an MCP memory or profile extension, or a live-serving
-  portability standard, is ratified, map PCP's memory and export onto it
-  rather than keep a parallel shape; and map PCP to the conformance profiles
-  of the W3C AI Agent Memory Interoperability Community Group and to Solid
-  pods.
+  (§6.5), written by the implementers who need them
+  ([#49](https://github.com/pcp-protocol/pcp/issues/49),
+  [#50](https://github.com/pcp-protocol/pcp/issues/50)).
+- **Alignment** (v0.6): if an MCP memory or profile extension, or a
+  live-serving portability standard, is ratified, map PCP's memory and
+  export onto it rather than keep a parallel shape; and map PCP to the
+  conformance profiles of the W3C AI Agent Memory Interoperability
+  Community Group and to Solid pods.
 - **Schema registry:** publishing the schemas in a public schema registry in
   addition to this repository's pages.
 
@@ -3162,7 +3160,8 @@ archives the server has restored, and that has restored the server's.
 This appendix maps TomaTío (formerly Agent Brain), an open-source
 WordPress plugin that gives a team's agents shared, partitioned, reviewed
 memory, onto PCP v0.3. It is built from the plugin source (commit
-`4f24875`, plugin 1.0.0 with `wordpress/mcp-adapter` 0.6.1) on 2026-10-19.
+`4f24875`, plugin 1.0.0 with `wordpress/mcp-adapter` 0.6.1) on 2026-10-19
+and has not been redone for v0.4: for what v0.4 adds, read Appendix C.
 It is a guide for that project's maintainers and for any similar server,
 not a requirement. The plugin's code still uses the old name, so its
 abilities (`agent-brain/...`) and the `x_agent_brain` key keep it here.
@@ -3373,3 +3372,95 @@ returned content (§9.6).
 4. Publish the v0.3 discovery document.
 5. Implement export, import and erasure (§8), run the conformance suite, and
    only then list a profile in `conformance`.
+
+## Appendix C. Migrating from v0.3 (informative)
+
+This appendix lists what v0.4 asks of a v0.3 server or client. Find the
+sections that describe your implementation. Each row says what changed, who
+has to act, and what to do. "Nothing" means a v0.3 implementation keeps
+working unchanged. Each row links the pull request that made the change.
+Where this appendix and the sections it cites disagree, the sections win.
+
+A v0.3 client keeps working against a v0.4 server (§2.6 item 6). A server
+has work to do before it emits `"0.4"`.
+
+### C.1 Every server
+
+| Change | Who acts | What to do |
+|---|---|---|
+| What `pcp_version` means (§2.6, [#110](https://github.com/pcp-protocol/pcp/pull/110)) | Every server | Emit `"0.4"` in discovery and in the MCP extension declaration once the server meets every requirement of v0.4 that applies to it. Until then keep emitting `"0.3"`; the server may already offer what v0.4 adds |
+| The protected resource metadata names the context document in `pcp_context` (§3.2, [#106](https://github.com/pcp-protocol/pcp/pull/106)) | Every server | Add the member to a document you already serve |
+| The v0.2 dotted tool names (§6.1 item 3) | Servers that still accept `memory.search` and the like in `tools/call` | Stop accepting them: the allowance of v0.3 has ended |
+| A grant's scopes can be reduced without a new consent (§3.4 item 10, [#82](https://github.com/pcp-protocol/pcp/pull/82)) | Servers that offer it (SHOULD) | Check scopes on each request against the grant as it stands, not only against the token. Servers with self-contained tokens meet the 5 minute bound as they do for revocation |
+| A change feed, `memory_changes` (§5.8, [#93](https://github.com/pcp-protocol/pcp/pull/93)) | Nothing | The tool and its `changes` feature are optional. A server that declares the feature gives every page an `id` |
+| Schemas for `pcp.residency`, `pcp.legal`, `pcp.family`, `pcp.finance` and `pcp.home` (§4.5, [#108](https://github.com/pcp-protocol/pcp/pull/108)) | Nothing | The namespaces were reserved and empty. A server may now offer them |
+| The schema set (§2.3, [#113](https://github.com/pcp-protocol/pcp/pull/113)) | Servers and tools that validate documents | Validate v0.4 documents against [`schemas/0.4/`](schemas/0.4/). [`schemas/0.3/`](schemas/0.3/) stays for documents of v0.3 |
+
+### C.2 Servers with connections
+
+| Change | Who acts | What to do |
+|---|---|---|
+| A personal context's document no longer lists `connections` or `profile_extensions` (§2.3, [#71](https://github.com/pcp-protocol/pcp/pull/71)) | Servers that list them | Drop both from personal context documents (SHOULD for work contexts). Team contexts are unchanged |
+| A `conn.<id>` scope is granted only for a connection that is present and enabled (§7.1, [#72](https://github.com/pcp-protocol/pcp/pull/72)) | Servers that grant other `conn` scopes, or fail the whole request for one | Drop such a scope and grant the rest. A grant no longer gains a connection that was linked after consent |
+| Stable connection ids, and several connections of one type (§6.4, [#73](https://github.com/pcp-protocol/pcp/pull/73)) | Servers whose tool titles do not name the connection's label; restores that drop connections | Name the label in each connection tool's title. Never reuse an id a grant still names. On restore, recreate each connection under its archived id, not authorized |
+| The error code `action_required` (§6.3, [#74](https://github.com/pcp-protocol/pcp/pull/74)) | Servers that answer `internal`, or pass on the source's error text, when a connection needs the person | Answer `action_required` with the connection id and none of the source's text |
+| The host writes connection tool titles and descriptions (§6.4, [#75](https://github.com/pcp-protocol/pcp/pull/75)) | Hosts that relay a source's tool list as it is | Write your own names, titles and descriptions per type of connection. Keep a source's destructive tools off until the person turns them on |
+| Copies a host keeps of connection data are content (§9.1.1, [#76](https://github.com/pcp-protocol/pcp/pull/76)) | Hosts that cache, index or sync connection data | Bring those copies under the context's custody, export and erasure, or stop keeping them. Under `user` custody this rules out a background sync with host-held keys |
+| Each connection declares its data mode, `live` or `kept` (§6.7, [#94](https://github.com/pcp-protocol/pcp/pull/94)) | Hosts that keep connection data | Declare `kept`, store what other tools can return as reference pages or marked records, audit each sync run, and offer deletion when a connection is removed. Hosts that keep nothing declare `live` |
+
+### C.3 Servers with partitions
+
+| Change | Who acts | What to do |
+|---|---|---|
+| A page can give further partitions read access, `also_in` (§7.3, [#101](https://github.com/pcp-protocol/pcp/pull/101)) | Servers with the `partitions` feature | Accept and store the key. Change the access check, in the data query itself, to "the caller reads the owner partition or one of the further partitions" |
+| Key custody per partition (§9.1.9, [#91](https://github.com/pcp-protocol/pcp/pull/91)) | Nothing for contexts with one custody | Keep the context's declaration at the widest case. A partition under stronger custody may now declare it |
+| Sealed partitions in organization-controlled contexts (§9.2.5, [#92](https://github.com/pcp-protocol/pcp/pull/92)) | Organization-controlled contexts that let a member seal a partition to keys only that member holds | Add a copy of the key held under the controller, or stop offering it |
+
+### C.4 Servers that declare `device` custody
+
+| Change | Who acts | What to do |
+|---|---|---|
+| V5: a grant takes effect only once a principal approves it on a device (§9.1.4, [#89](https://github.com/pcp-protocol/pcp/pull/89)) | Servers where a host-run authorization server issues tokens the device accepts | Have the device runtime verify every token against the grant the principal approved, or declare `host` custody |
+| What counts as a principal's device (§9.1.4, [#90](https://github.com/pcp-protocol/pcp/pull/90)) | Servers whose device runtime runs on a machine the host operates or rents out | Declare `user` custody if its rules hold, otherwise `host` |
+
+### C.5 Export and import
+
+| Change | Who acts | What to do |
+|---|---|---|
+| The manifest's `pcp_version` (§8.6) | Exporters | Write `"0.4"` once the server implements v0.4. `manifest_version` stays `"2"` |
+| An archive of v0.3 (§8.6 items 3 and 4) | Importers | Accept it (SHOULD) and check it against [`schemas/0.3/`](schemas/0.3/). v0.4 adds optional members to an archive and takes none away, so its content needs no conversion |
+| A schema for `connections/<id>.json` (§8.5, [#77](https://github.com/pcp-protocol/pcp/pull/77)) | Exporters that add top-level members, nest objects in `settings`, or name a setting like a credential | Keep to the schema. Archives that already follow §8.5 validate unchanged |
+| Reference imports, `import_as` (§8.7.3, [#81](https://github.com/pcp-protocol/pcp/pull/81)) | Servers that offer whole-import approval | Keep it as `approved`, and add `reference` (SHOULD). A reference import never revises or replaces existing pages |
+| Archives of contexts with partitions carry `also_in` (§7.3, [#101](https://github.com/pcp-protocol/pcp/pull/101)) | Importers | Keep the key on restore |
+
+### C.6 Clients
+
+A v0.3 client keeps working against a v0.4 server. These are the places
+where it sees something new:
+
+| Change | What a client sees | What to do |
+|---|---|---|
+| `"pcp_version": "0.4"` (§2.6 item 3, [#110](https://github.com/pcp-protocol/pcp/pull/110)) | A version outside the v0.3 schemas' list | Do not refuse the context. Validate a document against the schemas of the version it names, or do not reject it for the value |
+| New error codes: `action_required` ([#74](https://github.com/pcp-protocol/pcp/pull/74)), `cursor_expired` ([#93](https://github.com/pcp-protocol/pcp/pull/93)) | A code outside the v0.3 list, and for `action_required` an extra `connection` member | Treat a code you do not know as a failure of that call. A client that validates results against the v0.3 error schema must stop rejecting them |
+| Personal contexts no longer list connections or extensions in discovery ([#71](https://github.com/pcp-protocol/pcp/pull/71)) | `connections` and `profile_extensions` are absent | Ask for `conn.<id>` and `profile.<ns>` scopes without the lists, and learn connections from `tools/list` after authorization |
+| `conn` scopes for connections that are not there are dropped ([#72](https://github.com/pcp-protocol/pcp/pull/72)) | A narrower `scope` in the token response than requested | Read `scope` in every token response |
+| Narrowed grants ([#82](https://github.com/pcp-protocol/pcp/pull/82)) | A call that worked now gets `403` with `insufficient_scope` | Handle step-up as before |
+| `pcp_context` in the protected resource metadata ([#106](https://github.com/pcp-protocol/pcp/pull/106)) | A new member | Use it to find the context document before consent |
+| The change feed ([#93](https://github.com/pcp-protocol/pcp/pull/93)) and `also_in` ([#101](https://github.com/pcp-protocol/pcp/pull/101)) | A `changes` value in `features`, the tool `memory_changes`, and an `also_in` member on pages | Ignore them, or use the feed to keep a copy in step |
+
+### C.7 Moved to v0.5
+
+Three proposals are not part of v0.4, because nothing runs them yet:
+sealed pages over MCP ([#96](https://github.com/pcp-protocol/pcp/pull/96)), key distribution between devices
+([#98](https://github.com/pcp-protocol/pcp/pull/98)) and supersession ([#102](https://github.com/pcp-protocol/pcp/pull/102)). The shared documents and handoffs
+slots (§6.5) wait for v0.5 too. A v0.3 implementation has nothing to do for
+any of them in v0.4.
+
+### C.8 Requirement ids
+
+Every rule above that a server can be tested on has an id in
+[`docs/conformance.md`](docs/conformance.md), tagged `v0.4`: CONN-01 to
+CONN-33 for connections, MEM-25 to MEM-41 with TOOL-21 and TOOL-22 for the
+change feed, MEM-23, MEM-24, AUD-07 and SCOPE-08 to SCOPE-21 for `also_in`,
+KEY-16 to KEY-33 and CTX-11 to CTX-15 for key custody, EXP-17 and IMP-11
+for export and import, and DISC-15 for `pcp_context`.

@@ -99,7 +99,7 @@ class McpClient:
 
     def meta(self):
         return {"io.modelcontextprotocol/protocolVersion": self.revision,
-                "io.modelcontextprotocol/clientInfo": {"name": "pcp-conformance", "version": "0.3"},
+                "io.modelcontextprotocol/clientInfo": {"name": "pcp-conformance", "version": "0.4"},
                 "io.modelcontextprotocol/clientCapabilities": {}}
 
     def request(self, method, params=None, name=None, headers=None, raw_body=None):
@@ -119,7 +119,7 @@ class McpClient:
     def initialize(self):
         """2025-11-25 handshake. Keeps a session id if the server sets one."""
         r = self.request("initialize", {"protocolVersion": self.revision, "capabilities": {},
-                                        "clientInfo": {"name": "pcp-conformance", "version": "0.3"}})
+                                        "clientInfo": {"name": "pcp-conformance", "version": "0.4"}})
         sid = r.response.header("mcp-session-id")
         if sid:
             self.session = sid

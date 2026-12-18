@@ -337,16 +337,16 @@ sharing, one way and lossy, and never counts as an export.
 
 ## 10. JSON-LD context (draft)
 
-[`schemas/0.3/pcp.context.jsonld`](../schemas/0.3/pcp.context.jsonld) maps
+[`schemas/0.4/pcp.context.jsonld`](../schemas/0.4/pcp.context.jsonld) maps
 frontmatter keys to Dublin Core, PROV-O and schema.org terms, with PCP terms
 under `https://pcp-protocol.github.io/pcp/ns#` where nothing fits, so a
 page lifts to RDF (for example into a Solid pod) without PCP requiring RDF.
 Page paths become `@id`s relative to the context's base URL. It is a draft:
-the terms may change before v0.3 is released, and the `ns#` terms are not
+the terms may still change, and the `ns#` terms are not
 yet documented at that URL.
 
 ```json
-{ "@context": "https://pcp-protocol.github.io/pcp/schemas/0.3/pcp.context.jsonld",
+{ "@context": "https://pcp-protocol.github.io/pcp/schemas/0.4/pcp.context.jsonld",
   "@id": "knowledge/estimates-not-advice",
   "title": "The calculator shows estimates, never advice",
   "type": "semantic",

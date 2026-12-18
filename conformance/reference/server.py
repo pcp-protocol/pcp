@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""PCP v0.3 reference server, for the conformance suite's CI. Not for real data.
+"""PCP v0.4 reference server, for the conformance suite's CI. Not for real data.
 
 One process, three contexts on a loopback multi-context host:
 
   /pcp/dana       personal, controlled by human:dana
-  /pcp/acme-dana  work, controlled by org:acme (dana is a principal)
+  /pcp/acme-dana  work, controlled by org:acme (dana is a principal);
+                  the one context without the change feed
   /pcp/crew       team, controlled by org:crew, with partitions and review;
                   principals human:dana (all rights everywhere) and
                   agent:scout (read and propose on default; read, propose
@@ -22,10 +23,11 @@ a server does when a connection comes and goes. Each one is a fake notes
 service held in memory, with one tool, <id>_search. The hook does not
 exist outside test mode.
 
-v0.4 drafts. A page can list further partitions in also_in (SPEC §7.3).
-With --feature changes every context declares the `changes` feature and
-offers memory_changes (SPEC §5.8). It is off by default, because the 0.3
-discovery schema does not know the feature. In --test-mode, POST
+The server emits "pcp_version": "0.4" and its documents and tools follow
+schemas/0.4. A page can list further partitions in also_in (SPEC §7.3).
+The personal and team contexts declare the `changes` feature and offer
+memory_changes (SPEC §5.8). The work context does not, so the suite can
+also check a context without the feed. In --test-mode, POST
 /pcp/<context>/test/changes deletes a page ({"op": "delete", "path": ...})
 or forgets every cursor ({"op": "expire"}), as a passed retention window
 would.
@@ -54,8 +56,9 @@ import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+PCP_VERSION = "0.4"
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCHEMAS = ROOT / "schemas" / "0.3"
+SCHEMAS = ROOT / "schemas" / PCP_VERSION
 MODERN, LEGACY = "2026-07-28", "2025-11-25"
 SUPPORTED = [MODERN, LEGACY, "2025-06-18", "2025-03-26"]
 PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}(/[A-Za-z0-9_][A-Za-z0-9._-]{0,63})*$")
@@ -160,33 +163,6 @@ TOOLS = {
     "context_brief": ("Get context brief", ["profile.core:read", "profile.team:read", "memory:read"], True, False, True),
     "audit_list": ("List access log", ["audit:read"], True, False, True),
 }
-# The 0.3 schema files have no memory_changes yet (it is a v0.4 draft, SPEC §5.8, §6.2),
-# so the reference server carries its own schemas for the tool. They follow the draft of
-# schemas/0.4: a change is one object, either a page's summary with changed_at beside its
-# other members, or a removal with exactly id, partition, changed_at and reason.
-_PAGE_CHANGE = {"type": "object", "required": ["path", "id", "title", "updated", "changed_at"],
-                "description": "A page that changed: the summary memory_list returns, and changed_at.",
-                "properties": {"path": {"type": "string"}, "id": {"type": "string"}, "title": {"type": "string"},
-                               "updated": {"type": "string"}, "changed_at": {"type": "string"}},
-                "not": {"required": ["reason"]}}
-_REMOVAL = {"type": "object", "additionalProperties": False, "required": ["id", "partition", "changed_at", "reason"],
-            "description": "A page the caller can no longer read. Metadata only.",
-            "properties": {"id": {"type": "string"},
-                           "partition": {"type": "string",
-                                         "description": "The last partition the caller could read the page in."},
-                           "changed_at": {"type": "string"},
-                           "reason": {"enum": ["deleted", "erased", "expired"]}}}
-_CHANGE = {"oneOf": [_PAGE_CHANGE, _REMOVAL]}
-LOCAL_TOOL_SCHEMAS = {
-    "memory_changes": (
-        {"type": "object", "properties": {
-            "cursor": {"type": "string", "maxLength": 512, "description": "next_cursor of an earlier result. Absent: from the start."},
-            "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}}},
-        {"type": "object", "required": ["changes", "next_cursor", "has_more"],
-         "properties": {"changes": {"type": "array", "items": _CHANGE},
-                        "next_cursor": {"type": "string", "maxLength": 512},
-                        "has_more": {"type": "boolean"}}}),
-}
 DEFAULT_GRANT = {"personal": ["profile.core:read", "memory:read", "memory:write"],
                  "work": ["profile.core:read", "memory:read", "memory:write"],
                  "team": ["memory:read", "memory:propose"]}
@@ -243,10 +219,10 @@ class Context:
 
 
 CONTEXTS = {
-    "dana": Context("dana", "personal", "human:dana", {"dana": "human:dana"}),
+    "dana": Context("dana", "personal", "human:dana", {"dana": "human:dana"}, features=["changes"]),
     "acme-dana": Context("acme-dana", "work", "org:acme", {"dana": "human:dana"}),
     "crew": Context("crew", "team", "org:crew", {"dana": "human:dana", "scout": "agent:scout"},
-                    features=["partitions", "review"], profile="none",
+                    features=["partitions", "review", "changes"], profile="none",
                     partitions={"default": {"human:dana": ["read", "propose", "write", "review"],
                                             "agent:scout": ["read", "propose"]},
                                 "private": {"human:dana": ["read", "propose", "write", "review"]},
@@ -258,10 +234,13 @@ CONTEXTS = {
 # plaintext, so no partition can be sealed: vault states the context's own custody again.
 PARTITION_ENCRYPTION = {"crew": {"vault": {"key_custody": "host", "readable_by": ["principals", "host"]}}}
 CURSORS = {}       # cursor -> {ctx, grant, seq, seen}; server state, so a cursor carries nothing
-CONTEXTS["dana"].profile = {"pcp_version": "0.3", "name": "Dana Example", "languages": [{"code": "en"}],
+CONTEXTS["dana"].profile = {"pcp_version": PCP_VERSION, "name": "Dana Example", "languages": [{"code": "en"}],
                             "updated": "2026-10-20T00:00:00Z"}
 
 # ------------------------------------------------------------------ connections
+# The types of connection the host offers to every context (SPEC §2.3): the same list in
+# the root document and in every context document, whatever a context has linked.
+CONNECTION_TYPES = ["notes"]
 CONN_ID = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 CONN_SCOPE = re.compile(r"^conn\.([a-z][a-z0-9]{0,15}):(read|write)$")
 # What a test source "returns" when its sign-in has expired. SPEC §6.3: nothing
@@ -378,7 +357,6 @@ class Config:
     test_mode = False
     verbose = False
     breaks = set()       # deliberate violations, to prove the suite catches them
-    features = set()     # v0.4 draft features switched on with --feature
 
     @classmethod
     def origin(cls):
@@ -391,7 +369,7 @@ class Config:
 
 def context_doc(ctx):
     doc = {
-        "pcp_version": "0.3",
+        "pcp_version": PCP_VERSION,
         "kind": ctx.kind,
         "controller_type": ctx.controller.split(":")[0],
         "mcp_endpoint": Config.endpoint(ctx.id),
@@ -400,10 +378,10 @@ def context_doc(ctx):
         "profile": ctx.profile_type,
         "export": False,
         "encryption": {"key_custody": "host", "readable_by": ["principals", "host"]},
+        "connection_types": CONNECTION_TYPES,
     }
-    features = ctx.features + sorted(Config.features)
-    if features:
-        doc["features"] = features
+    if ctx.features:
+        doc["features"] = ctx.features
     return doc
 
 
@@ -633,7 +611,7 @@ class Call:
         patch = a.get("patch")
         if not isinstance(patch, dict):
             raise ToolError("invalid_input", "patch must be an object")
-        new = merge_patch(self.ctx.profile or {"pcp_version": "0.3"}, patch)
+        new = merge_patch(self.ctx.profile or {"pcp_version": PCP_VERSION}, patch)
         new["updated"] = now()
         errs = errors("profile.core.schema.json", new)
         if errs:
@@ -664,7 +642,7 @@ class Call:
         if not isinstance(fm_in, dict) or not fm_in.get("title"):
             raise ToolError("invalid_input", "frontmatter.title is required")
         fm_in = {k: v for k, v in fm_in.items() if k not in ("updated", "recorded_at", "id", "review")}
-        further_in = fm_in.pop("also_in", None)      # v0.4, not in the 0.3 page schema: checked below
+        further_in = fm_in.pop("also_in", None)      # checked below, against what the caller may set
         src_in = {k: v for k, v in (fm_in.pop("source", None) or {}).items() if k in ("origin", "basis", "session", "at")}
         existing_path, existing = self.find(path)
         if existing_path and existing_path != path:
@@ -1013,11 +991,8 @@ def tool_list():
     tools = []
     tdoc = SCHEMA_FILES["tools.schema.json"]
     for name, (title, scopes, ro, destr, idem) in TOOLS.items():
-        if name in LOCAL_TOOL_SCHEMAS:
-            ins, outs = LOCAL_TOOL_SCHEMAS[name]
-        else:
-            ins = flatten_top(deref(tdoc["$defs"][f"{name}_input"], tdoc))
-            outs = deref(tdoc["$defs"][f"{name}_output"], tdoc)
+        ins = flatten_top(deref(tdoc["$defs"][f"{name}_input"], tdoc))
+        outs = deref(tdoc["$defs"][f"{name}_output"], tdoc)
         tools.append({"name": name, "title": title,
                       "description": f"{title}. Needs one of: {', '.join(scopes)}.",
                       "inputSchema": ins, "outputSchema": outs,
@@ -1049,7 +1024,7 @@ def tools_for(ctx, scopes=()):
         names |= {"memory_propose", "review_list", "review_resolve"}
     if "partitions" in ctx.features:
         names.add("partition_list")
-    if "changes" in Config.features:
+    if "changes" in ctx.features:
         names.add("memory_changes")
     # SPEC §2.3, §3.5: a connection's tools are listed even to a token without its scopes.
     return [t for t in TOOL_LIST if t["name"] in names] + [conn_tool(c, scopes) for c in ctx.connections.values()]
@@ -1065,14 +1040,14 @@ def instructions(ctx):
 
 
 def capabilities(ctx):
-    ext = {"io.github.pcp-protocol/pcp": {"pcp_version": "0.3",
+    ext = {"io.github.pcp-protocol/pcp": {"pcp_version": PCP_VERSION,
                                           "discovery": f"{Config.origin()}/pcp/{ctx.id}/.well-known/pcp.json"}}
     return {"tools": {"listChanged": False}, "extensions": ext, "experimental": ext}
 
 
 # ------------------------------------------------------------------ HTTP
 class Handler(BaseHTTPRequestHandler):
-    server_version = "pcp-reference/0.3"
+    server_version = "pcp-reference/" + PCP_VERSION
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
@@ -1126,7 +1101,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlsplit(self.path)
         p = u.path
         if p == "/.well-known/pcp.json":
-            return self.meta({"pcp_version": "0.3", "multi_context": True,
+            return self.meta({"pcp_version": PCP_VERSION, "multi_context": True, "connection_types": CONNECTION_TYPES,
                               "context_url_template": f"{Config.origin()}/pcp/{{context}}"})
         if p == "/.well-known/oauth-authorization-server":
             return self.meta(as_metadata())
@@ -1397,10 +1372,10 @@ class Handler(BaseHTTPRequestHandler):
         if method == "initialize":
             v = params.get("protocolVersion")
             return ok({"protocolVersion": v if v in SUPPORTED else LEGACY, "capabilities": capabilities(ctx),
-                       "serverInfo": {"name": "pcp-reference", "version": "0.3"}, "instructions": instructions(ctx)})
+                       "serverInfo": {"name": "pcp-reference", "version": PCP_VERSION}, "instructions": instructions(ctx)})
         if method == "server/discover":
             return ok({"supportedVersions": SUPPORTED, "capabilities": capabilities(ctx),
-                       "serverInfo": {"name": "pcp-reference", "version": "0.3"}, "instructions": instructions(ctx)})
+                       "serverInfo": {"name": "pcp-reference", "version": PCP_VERSION}, "instructions": instructions(ctx)})
         if method == "ping":
             return ok({})
         if method == "tools/list":
@@ -1572,11 +1547,9 @@ def main():
                     choices=["sensitive-leak", "audience", "origin", "framing", "conn-removal", "conn-leak",
                              "feed-removals", "feed-leak", "alsoin-write", "alsoin-leak", "partition-custody"],
                     help="introduce a deliberate violation (to test the suite)")
-    ap.add_argument("--feature", dest="features", action="append", default=[], choices=["changes"],
-                    help="declare a v0.4 draft feature in every context: changes (memory_changes, SPEC §5.8)")
     a = ap.parse_args()
     Config.port, Config.test_mode, Config.verbose = a.port, a.test_mode, a.verbose
-    Config.breaks, Config.features = set(a.breaks), set(a.features)
+    Config.breaks = set(a.breaks)
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     print(f"PCP reference server on {Config.origin()} (test mode: {a.test_mode})", flush=True)
     try:

@@ -14,24 +14,25 @@ describes, and anyone can propose a change to this page (see
 |---|---|---|
 | [v0.3](https://github.com/pcp-protocol/pcp/releases/tag/v0.3) | The first version independent implementations can build against | Released |
 | [v0.3.x](#v03x-prove-it) | Prove it: first conformance claims, first round trip between two implementations | In progress |
-| [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Most changes merged; tests and a release candidate next |
+| [v0.4](#v04-connections) | Connections: a context's links to other services, made safe and checkable | Release candidate (v0.4-rc1), open for comment |
 | [v0.5](#v05-trust-you-can-check) | Trust you can check: signatures, stronger tokens, a standard management surface, a client profile, sealed pages, licensed exports | Open for proposals |
 | [v0.6](#v06-between-contexts) | Between contexts: sharing, moving hosts without reconnecting, merging | Open for ideas |
 | [v1.0](#v10-stable) | Stable: a compatibility promise | Criteria drafted |
 
 ## Where PCP stands today
 
-- The specification is at v0.3, request for comments: 14 standard tools,
-  three context kinds, export and import with a checkable archive,
-  authorization for current MCP, and defined key custody.
-- A conformance suite checks a server against 197 requirements, and a
-  reference server passes it in CI on every change.
-- Most of v0.4 is merged, each change after at least 14 days of comment.
-  The connection rules have 32 requirements of their own, and the suite
-  checks them against the reference server. Sealed pages and supersession
-  moved to v0.5, because nothing runs them yet. A
-  [draft of the migration notes](https://github.com/pcp-protocol/pcp/pull/109)
-  collects what v0.4 asks of a v0.3 server or client.
+- v0.3 is the released version. v0.4 is a release candidate (v0.4-rc1),
+  open for comment for at least 14 days before it is tagged: 15 standard
+  tools, three context kinds, export and import with a checkable archive,
+  authorization for current MCP, defined key custody, and rules for
+  connections. The [release notes](docs/release-notes-0.4.md) say what is
+  new.
+- A conformance suite checks a server against 292 requirements, 95 of them
+  new in v0.4, and a v0.4 reference server passes it in CI on every change.
+- The connection rules of v0.4 have 33 requirements of their own. Sealed
+  pages and supersession moved to v0.5, because nothing runs them yet.
+  [SPEC Appendix C](SPEC.md#appendix-c-migrating-from-v03-informative)
+  says what v0.4 asks of a v0.3 server or client.
 - **No implementation claims conformance yet, and no archive has made a
   round trip between two independent implementations.** SPEC §10.4 says
   that round trip is the only test of what PCP is for. That is why the next
@@ -72,8 +73,8 @@ code. No normative changes.
   recipe an implementation can copy.
 - **Errata.** Wording that real implementations found unclear, fixed as
   editorial changes. The [errata page](docs/errata.md) lists what has been
-  reported so far: nine items, five of them fixed. Two change what counts
-  toward a claim and are open for comment ([#104](https://github.com/pcp-protocol/pcp/pull/104)).
+  reported so far: nine items. Seven are fixed, and two became rules of
+  v0.4.
 - **Guides:** building a small Personal server from the reference server,
   and [connecting a client](docs/connect-a-client.md).
 - **Schemas in a public schema registry**, in addition to this repository's
@@ -164,15 +165,21 @@ Extensions:
 
 Conformance:
 
-- A requirement family for connections and suite 0.4 (done).
-- Requirements and checks for the other merged changes: the change feed,
-  further partitions and key custody. They come before the release
-  candidate.
-- Migration notes from v0.3.
+- A requirement family for connections, and requirements and checks for
+  the change feed, further partitions and key custody: 95 new requirements
+  in all (done).
+- Suite 0.4, and a reference server that is a v0.4 server (done).
+- Migration notes from v0.3:
+  [SPEC Appendix C](SPEC.md#appendix-c-migrating-from-v03-informative)
+  (done).
+- A release candidate, announced in an issue at least 14 days before the
+  tag: v0.4-rc1. [Release notes](docs/release-notes-0.4.md).
 
 **Done when:** every issue in the milestone is closed or moved with a
 reason, the suite passes on the reference server, and each new requirement
-has been run by at least one real implementation.
+has been run by at least one real implementation. The last condition holds
+the tag, not the release candidate: the candidate can go out while only the
+reference server runs the new requirements.
 
 **Help wanted:** if you build connectors, or run a service that hosts them,
 comment on the connection rules. If you build a runtime that holds keys on
@@ -253,7 +260,7 @@ nobody else notices.
   addresses on a domain the person owns.
 - **Incremental export:** changes since a given archive, for backups and for
   keeping two hosts in step during a move.
-- **Merging:** the merge and supersession rule, if v0.4 leaves it open, and
+- **Merging:** the merge and supersession rule, if v0.5 leaves it open, and
   what happens when the same page changed in two places.
 - **Alignment.** If a governed standard exists at PCP's level (an
   MCP memory or profile extension, or the profiles of the W3C AI Agent

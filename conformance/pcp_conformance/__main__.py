@@ -207,7 +207,7 @@ def cmd_self_check(args):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="pcp-conformance", description="PCP conformance suite (v0.3, and v0.4 as it is drafted)")
+    p = argparse.ArgumentParser(prog="pcp-conformance", description="PCP conformance suite (v0.4; v0.3 with --pcp-version 0.3)")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="run the checks against a server")
     r.add_argument("--endpoint", help="the context's MCP endpoint URL")
@@ -227,7 +227,7 @@ def main(argv=None):
     r.add_argument("--private-partition", help="a partition the first principal writes and the second cannot read")
     r.add_argument("--delegated-token", help="an agent token acting for a human (delegation checks)")
     r.add_argument("--pcp-version", choices=VERSIONS,
-                   help="the PCP version to check (default: the one the context document announces, else 0.3)")
+                   help="the PCP version to check (default: the one the context document announces, else 0.4)")
     r.add_argument("--connection", help="id of a connection present and enabled in the context (CONN checks)")
     r.add_argument("--connection-hook", metavar="URL",
                    help="a test hook that adds, removes and changes connections (CONN checks); the reference "

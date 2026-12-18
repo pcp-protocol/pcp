@@ -8,7 +8,7 @@
   </g>
 
   <!-- kicker -->
-  <text x="300" y="150" fill="#185FA5" font-family="ui-monospace,'SFMono-Regular',Menlo,monospace" font-size="15" letter-spacing="3">OPEN PROTOCOL · v0.3</text>
+  <text x="300" y="150" fill="#185FA5" font-family="ui-monospace,'SFMono-Regular',Menlo,monospace" font-size="15" letter-spacing="3">OPEN PROTOCOL · v0.4</text>
 
   <!-- wordmark -->
   <text x="298" y="212" fill="#12243A" font-family="ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="56" font-weight="700">Portable Context Protocol</text>

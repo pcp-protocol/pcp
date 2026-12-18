@@ -97,7 +97,7 @@ and the schemas it validates tool input and output against.
 ```bash
 mkdir mini && mkdir mini/schemas
 cp conformance/reference/server.py mini/server.py
-cp schemas/0.3/*.json mini/schemas/
+cp schemas/0.4/*.json mini/schemas/
 ```
 
 Edit `mini/server.py` in two places.
@@ -107,7 +107,7 @@ repository. Replace
 
 ```python
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCHEMAS = ROOT / "schemas" / "0.3"
+SCHEMAS = ROOT / "schemas" / PCP_VERSION
 ```
 
 with
@@ -127,6 +127,10 @@ CONTEXTS = {
 }
 ```
 
+The reference server's own entry also has `features=["changes"]`, which
+adds a change feed and a ninth tool, `memory_changes` (SPEC §5.8). It is
+optional. Leave it out, as above, to start from the smallest set.
+
 Run it, in one terminal:
 
 ```bash
@@ -145,7 +149,7 @@ curl -s http://127.0.0.1:8123/pcp/dana/.well-known/pcp.json
 ```
 
 ```json
-{"pcp_version": "0.3", "kind": "personal", "controller_type": "human", "mcp_endpoint": "http://127.0.0.1:8123/pcp/dana/mcp", "resource_metadata": "http://127.0.0.1:8123/.well-known/oauth-protected-resource/pcp/dana/mcp", "authorization_server": "http://127.0.0.1:8123", "profile": "core", "export": false, "encryption": {"key_custody": "host", "readable_by": ["principals", "host"]}}
+{"pcp_version": "0.4", "kind": "personal", "controller_type": "human", "mcp_endpoint": "http://127.0.0.1:8123/pcp/dana/mcp", "resource_metadata": "http://127.0.0.1:8123/.well-known/oauth-protected-resource/pcp/dana/mcp", "authorization_server": "http://127.0.0.1:8123", "profile": "core", "export": false, "encryption": {"key_custody": "host", "readable_by": ["principals", "host"]}, "connection_types": ["notes"]}
 ```
 
 and what an unauthenticated call to the endpoint gets, which is how a client
@@ -171,7 +175,7 @@ environment:
 ```bash
 cd conformance
 python3 -m pcp_conformance run --endpoint http://127.0.0.1:8123/pcp/dana/mcp \
-  --allow-writes --allow-register --revocation-wait 10
+  --profile personal --allow-writes --allow-register --revocation-wait 10
 ```
 
 `--allow-writes` writes test pages under `pcp-conformance/<run id>/`, and PCP
@@ -179,17 +183,23 @@ has no tool to delete pages, so use a throwaway context, as here. The result
 for the trimmed server:
 
 ```text
-96 pass, 0 fail, 0 warn, 25 skip, 78 manual or review (use -v to list)
+103 pass, 0 fail, 0 warn, 68 skip, 123 manual or review (use -v to list)
+skipped: 55 not applicable (N/A), 13 not run (SKIP). The ones not run still count: SPEC §10.3
 ```
 
 Read the three groups that are not a pass:
 
-- **skip**: a check that could not run. Each says why. Most are features this
-  context does not use (partitions, review, connections, extensions) and are
-  right to skip. Two need a second context of the same person
-  (`--other-endpoint`; AUTH-25 and CTX-06). `KEY-05` and `KEY-07` apply under
-  user custody only. `SEC-01` needs `--allow-load`. `TOOL-19` and `EXP-04`
-  are skipped because `export_create` is not offered.
+- **skip**: a check that could not run. Each says why. Most are marked
+  `N/A`: features this context does not use (partitions, review, the change
+  feed, delegation, extensions), and `KEY-05` and `KEY-07`, which apply
+  under user custody only. The ones marked `SKIP` lacked something the run
+  can be given. Two need a second context of the same person
+  (`--other-endpoint`; AUTH-25 and CTX-06). `SEC-01` needs `--allow-load`.
+  Seven connection checks need a connection to come and go: the reference
+  server has a test hook for that (`--connection-hook`, see the suite's
+  README). `EXP-04` and `ERA-02` are skipped because `export_create` and
+  `erase_request` are not offered, and `AUD-06` needs a principal who is not
+  the controller.
 - **manual or review**: requirements of kind `M` and `R` in
   [`docs/conformance.md`](conformance.md) that a person checks, and `A`
   requirements that are checked on an export archive.
@@ -207,7 +217,7 @@ the specification. For a Personal server, in the order you will meet them:
 
 | Area | Ids | What it asks of a small server |
 |---|---|---|
-| Discovery | `DISC` | The context document at the right URL, valid against its schema, with `pcp_version` `"0.3"` and the endpoint, authorization server and key custody it describes |
+| Discovery | `DISC` | The context document at the right URL, valid against its schema, with `pcp_version` `"0.4"` and the endpoint, authorization server and key custody it describes |
 | Authorization | `AUTH` | Protected resource metadata, PKCE with S256 only, audience-bound tokens, a `401` that points to the metadata, client registration or client metadata documents, refresh and revocation, no tokens in URLs |
 | Profile | `PROF` | A core profile that validates, and `profile_update` as a merge patch |
 | Memory | `MEM` | Path rules, frontmatter, sensitivity and what the server stamps itself, and retrieval that honors lifecycle and sensitivity |
@@ -235,7 +245,7 @@ the real work of a Personal server.
    token with `--token`.
 2. **Storage.** Pages live in a Python dict and are lost when the process
    ends. Store each page as a Markdown file with its YAML frontmatter (the
-   examples are in [`examples/0.3/memory/`](../examples/0.3/memory/) and the
+   examples are in [`examples/0.4/memory/`](../examples/0.4/memory/) and the
    rules in SPEC §5), keep the server-stamped keys out of the client's hands
    (MEM-09), and keep earlier versions if you want them exported under
    `history/`. The plain-file form is also what makes export simple.
@@ -246,11 +256,11 @@ the real work of a Personal server.
 
    ```bash
    cd conformance
-   python3 -m pcp_conformance archive ../examples/0.3/export/personal
+   python3 -m pcp_conformance archive ../examples/0.4/export/personal
    ```
 
    ```text
-   ok   ../examples/0.3/export/personal: 11 files, hashes and counts check
+   ok   ../examples/0.4/export/personal: 11 files, hashes and counts check
    ```
 
    That example is a valid archive, and a good model of what your export must
@@ -285,8 +295,8 @@ version, the profile, the suite version and the date of the run, where the
 report can be read, how the `M` and `R` requirements were checked, and which
 SHOULD requirements are not met. For example:
 
-> *Implements PCP v0.3, Personal profile, for every context it hosts.
-> Conformance suite 0.3.x, run on the date of the report (report linked).
+> *Implements PCP v0.4, Personal profile, for every context it hosts.
+> Conformance suite 0.4.x, run on the date of the report (report linked).
 > Management and review items checked by the maintainers; key custody
 > evidence in the repository. Not met: the SHOULD requirements named in the
 > report. Round trip verified with another implementation.*
