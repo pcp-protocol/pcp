@@ -1,0 +1,7 @@
+{
+  "pcp_version": "0.4",
+  "kind": "personal",
+  "mcp_endpoint": "https://host.example/pcp/dana/mcp",
+  "authorization_server": "https://host.example",
+  "encryption": { "key_custody": "user", "readable_by": ["principals", "host_in_request"] }
+}

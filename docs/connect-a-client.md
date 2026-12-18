@@ -110,13 +110,17 @@ person before they consent. It is not needed to get a token (SPEC §2.5).
 curl -s http://127.0.0.1:8765/pcp/dana/.well-known/pcp.json
 ```
 
-Where it lives depends on the server. A server with one context serves it at
+Where it lives depends on the server, so do not guess: the protected
+resource metadata you fetched in step 2 names it in `pcp_context`
+(SPEC §2.5, new in v0.4). Use the document only if its URL has the same
+origin as the endpoint, and its `mcp_endpoint` and `resource_metadata` match
+what you already have. A server with one context serves it at
 `/.well-known/pcp.json` on its origin. A host with many contexts serves a
 root document there with `"multi_context": true`, and each context's document
 at `<context-base>/.well-known/pcp.json`. After you connect, the server also
 names the document in its MCP capabilities (step 6). See
-[what the specification leaves open](#what-the-specification-leaves-open) for
-the case where you only have the endpoint URL.
+[servers of an earlier version](#servers-of-an-earlier-version) for a server
+that has no `pcp_context`.
 
 ## 3. Get a client id
 
@@ -297,9 +301,10 @@ error. The first text block starts with the code and `: `, for example
 same code where the server sends it. Parse the code from the text if
 `structuredContent` is missing (SPEC §6.3).
 
-The codes in v0.3 are `invalid_input`, `not_found`, `forbidden`, `conflict`,
-`too_large`, `rate_limited`, `locked`, `unsupported` and `internal`. A later
-version may add codes. Treat a code you do not know as a failure of that call,
+The codes in v0.4 are `invalid_input`, `not_found`, `forbidden`, `conflict`,
+`cursor_expired`, `too_large`, `rate_limited`, `locked`, `unsupported`,
+`action_required` and `internal`. `cursor_expired` and `action_required` are
+new in v0.4. A later version may add codes. Treat a code you do not know as a failure of that call,
 show the message, and carry on: do not crash, and do not retry in a loop.
 
 Two codes are worth special care:
@@ -344,24 +349,28 @@ When a person disconnects your client, end the grant yourself where the
 authorization server's metadata has a `revocation_endpoint`, and delete the
 tokens you hold.
 
-## What the specification leaves open
+## Servers of an earlier version
 
-Writing this guide turned up one gap, listed as
+Writing this guide turned up one gap in v0.3, listed as
 [E-09](errata.md#e-09) on the errata page: a client that starts from the MCP
-endpoint URL has no defined way to find a context's document on a host with
-many contexts before it has a token. Until that is settled, try
-`/.well-known/pcp.json` on the endpoint's origin. If it says
-`"multi_context": true`, ask the person for the context's address, or show
-the kind and custody only after connecting, from the document named in
-`discovery`.
+endpoint URL had no defined way to find a context's document on a host with
+many contexts before it has a token. v0.4 closes it with `pcp_context`. A
+v0.3 server has no such member. Against one, try `/.well-known/pcp.json` on
+the endpoint's origin. If it says `"multi_context": true`, show the kind and
+custody only after connecting, from the document named in `discovery`
+(SPEC §2.5).
 
-If you find more, comment on the
+Do not refuse a context because its `pcp_version` is later than the one you
+implement: connect, use what you understand, and ignore the rest
+(SPEC §2.6 item 3).
+
+If you find a gap, comment on the
 [errata issue](https://github.com/pcp-protocol/pcp/issues/39).
 
 ## Where to go next
 
 - The tools and their scopes: SPEC §6.2. Schemas:
-  [`schemas/0.3/tools.schema.json`](../schemas/0.3/tools.schema.json).
+  [`schemas/0.4/tools.schema.json`](../schemas/0.4/tools.schema.json).
 - Scopes, defaults and partitions: SPEC §7.
 - What `encryption` in the context document tells the person: SPEC §2.4 and
   §9.1.

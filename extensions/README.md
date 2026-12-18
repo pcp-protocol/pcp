@@ -13,7 +13,7 @@ Two kinds of extension are registered here:
 
 | Namespace | Status | Schema | Sensitivity class |
 |---|---|---|---|
-| `pcp.health` | Draft (reference example) | [`../schemas/0.3/pcp.health.schema.json`](../schemas/0.3/pcp.health.schema.json) | **Special category**: SHOULD use a separate encryption key |
+| `pcp.health` | Draft (reference example) | [`../schemas/0.4/pcp.health.schema.json`](../schemas/0.4/pcp.health.schema.json) | **Special category**: SHOULD use a separate encryption key |
 | `pcp.residency` | Draft | [`../schemas/0.4/pcp.residency.schema.json`](../schemas/0.4/pcp.residency.schema.json) | **Special category**: citizenship(s), visas, residency and tax status. SHOULD use a separate encryption key |
 | `pcp.legal` | Draft | [`../schemas/0.4/pcp.legal.schema.json`](../schemas/0.4/pcp.legal.schema.json) | High: matters, contracts of record, attorney contacts |
 | `pcp.family` | Draft | [`../schemas/0.4/pcp.family.schema.json`](../schemas/0.4/pcp.family.schema.json) | High: family structure, dependents, key dates, emergency contacts |
@@ -40,14 +40,14 @@ the cases the schemas settle:
 |---|---|---|
 | Tax residency and tax numbers (as references) | `pcp.residency` | It follows from where a person lives, and it is the more sensitive of the two |
 | Tax payments and their due dates | `pcp.finance` | An obligation like any other |
-| Health insurance | `pcp.health` | Already there in v0.3 |
+| Health insurance | `pcp.health` | Already there since v0.3 |
 | Other insurance | `pcp.finance` (the policy as an obligation), `pcp.home` (the provider of a home policy) | |
 | Family members who live in the home | `pcp.family` | `pcp.home` holds counts only |
 | Custody, guardianship or inheritance arrangements | `pcp.legal` | They are legal matters |
 | Health data of a family member | Nowhere in this person's profile | It is another person's special-category data |
 | Balances and transactions | Nowhere in the profile | They change daily: a connection supplies them (SPEC §6.4) |
 
-## Tool extension slots (v0.3)
+## Tool extension slots
 
 | Slot | Tool part | Status | Owner |
 |---|---|---|---|
@@ -59,7 +59,7 @@ and output schemas, its scopes, and how its data appears in an export
 (SPEC §8.5): the files under `extensions/<id>/` and their schemas, how
 records reference pages (by path or `id`), and how each record carries its
 partition and provenance. The team example archive
-([`examples/0.3/export/team/`](../examples/0.3/export/team/)) shows one
+([`examples/0.4/export/team/`](../examples/0.4/export/team/)) shows one
 handoff record under a placeholder id.
 
 ## Authoring rules

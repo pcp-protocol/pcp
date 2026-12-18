@@ -9,6 +9,7 @@ import tarfile
 import tempfile
 import zipfile
 
+from .registry import VERSIONS
 from .target import _load_validator
 
 
@@ -58,10 +59,21 @@ def unpack(path, dest):
                 out.write_bytes(tar.extractfile(m).read())
 
 
+def _schemas_for(v, root):
+    """SPEC §8.6 item 4: an archive validates against the schemas of its own
+    pcp_version. A version the suite has no schemas for gets the current set,
+    whose manifest schema then reports the version."""
+    try:
+        version = json.loads((root / "manifest.json").read_text()).get("pcp_version")
+    except (ValueError, AttributeError):
+        version = None
+    folder = v.ROOT / "schemas" / version if isinstance(version, str) and version in VERSIONS else None
+    return v.load_schemas(folder if folder and folder.is_dir() else None)
+
+
 def check(path, keys=None):
     """Returns (problems, manifest)."""
     v = _load_validator()
-    schemas, registry = v.load_schemas()
     with tempfile.TemporaryDirectory() as d:
         root = pathlib.Path(d)
         p = pathlib.Path(path)
@@ -74,6 +86,7 @@ def check(path, keys=None):
                 return [str(e)], None
         if not (root / "manifest.json").exists():
             return ["no manifest.json at the root"], None
+        schemas, registry = _schemas_for(v, root)
         problems = v.check_archive(root, schemas, registry, keys or {})
         manifest = json.loads((root / "manifest.json").read_text())
         ctx = json.loads((root / "context.json").read_text()) if (root / "context.json").exists() else {}

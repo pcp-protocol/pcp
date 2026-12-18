@@ -67,7 +67,7 @@ class Http:
         elif form is not None:
             data = urllib.parse.urlencode(form, doseq=True).encode()
             headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
-        headers.setdefault("User-Agent", "pcp-conformance/0.3")
+        headers.setdefault("User-Agent", "pcp-conformance/0.4")
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=self.timeout) as r:

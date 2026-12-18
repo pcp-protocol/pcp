@@ -4,10 +4,10 @@ Status: normative for the requirements it restates; it adds none. Where this
 file and [`SPEC.md`](../SPEC.md) disagree, `SPEC.md` wins. SPEC §10 says how
 a server claims conformance.
 
-Every MUST and SHOULD of SPEC v0.3 that a server can be held to is listed
-once, with a stable id. Requirements of v0.4 are added as v0.4 is drafted,
-each tagged `v0.4` (see Profile below); until v0.4 is released they are
-proposals, and their ids and wording may still change. The [conformance suite](../conformance/) cites these
+Every MUST and SHOULD of SPEC v0.4 that a server can be held to is listed
+once, with a stable id: 292 requirements. The 95 that are new in v0.4 are
+tagged `v0.4` (see Profile below); the other 197 are the requirements of
+v0.3. This is the list for v0.4-rc1, the release candidate. The [conformance suite](../conformance/) cites these
 ids in its results, and its coverage check fails if an id marked for the
 suite has no test.
 
@@ -27,8 +27,9 @@ it as a warning.
   an organization controls), `multi` (multi-context hosts), `local`
   (servers on the person's own machine), `routes` (contexts with
   `alternate_endpoints`): the requirement applies when the server uses it.
-- `v0.4`: new in v0.4. A run for v0.3 leaves it out; a run for v0.4
-  (`--pcp-version 0.4`, or a server that announces 0.4) includes it.
+- `v0.4`: new in v0.4. A run for v0.4 includes it: that is the default,
+  and what a server that announces 0.4 gets. A run for v0.3
+  (`--pcp-version 0.3`, or a server that announces 0.3) leaves it out.
 
 A claim is for one profile (SPEC §10.3). Its requirements are the rows marked
 `all`, the rows marked with that profile's letter, and the feature rows the
@@ -53,7 +54,7 @@ context uses.
 |---|---|---|---|---|---|
 | DISC-01 | MUST | The context document is served at `<context-base>/.well-known/pcp.json` (or `/.well-known/pcp.json` for a single-context server) | 2.1, 2.2 | all | S |
 | DISC-02 | MUST | The context document validates against `discovery.schema.json` | 2.3 | all | S |
-| DISC-03 | MUST | `pcp_version` is `"0.3"` | 2.3 | all | S |
+| DISC-03 | MUST | `pcp_version` is the version the server implements: `"0.4"` (`"0.3"` in a run for v0.3) | 2.3, 2.6 | all | S |
 | DISC-04 | MUST | `controller_type` is present for `work` and is `human` for `personal` | 2.3 | all | S |
 | DISC-05 | MUST | `export` is `true` only when the four commitments of §8.1 hold | 2.3, 8.1 | all | A |
 | DISC-06 | MUST | Discovery documents contain no content and no personal data beyond the context URL | 2.3 | all | M |
@@ -373,10 +374,11 @@ context uses.
 
 ## CONN: Connections (SPEC §2.3, §6.3, §6.4, §6.7, §7.1, §8.5, §9.1.1)
 
-New in v0.4, proposed in pull requests #71 to #77 and #94 and collected by
-issue #41. The section numbers are those of the pull requests. Checks that
-need a connected service skip until a test connection is defined; run them
-with `--connection <id>` against a context that has one, or check by hand.
+New in v0.4, from pull requests #71 to #77 and #94, collected by issue #41.
+Checks that need a connected service skip unless the run has one: run them
+with `--connection <id>` against a context that has a connection, with
+`--connection-hook` against a server that offers the test hook, or check by
+hand.
 
 | Id | Level | Requirement | § | Profile | Check |
 |---|---|---|---|---|---|

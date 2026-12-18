@@ -10,6 +10,7 @@ from setuptools.command.build_py import build_py
 HERE = pathlib.Path(__file__).resolve().parent
 BUNDLE = [("docs/conformance.md", "docs/conformance.md"),
           ("schemas/0.3", "schemas/0.3"),
+          ("schemas/0.4", "schemas/0.4"),
           ("scripts/validate_schemas.py", "scripts/validate_schemas.py")]
 
 

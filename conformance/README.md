@@ -2,8 +2,9 @@
 
 Black-box checks of a PCP server against
 [`docs/conformance.md`](../docs/conformance.md), which lists every
-requirement of SPEC v0.3 with a stable id, and the v0.4 requirements as
-they are drafted, tagged `v0.4`. Each result names the id it
+requirement of SPEC v0.4 with a stable id: 292 of them, 95 new in v0.4 and
+tagged `v0.4`. This is suite 0.4, for the v0.4 release candidate. It still
+checks a v0.3 server. Each result names the id it
 checks, so a report reads as "AUTH-25 pass, SEC-10 fail" against the
 document.
 
@@ -31,7 +32,8 @@ pip install -r conformance/requirements.txt
 ```
 
 The suite uses the standard library for HTTP and `jsonschema` and `pyyaml`
-for the schemas in [`schemas/0.3/`](../schemas/0.3/).
+for the schemas in [`schemas/0.4/`](../schemas/0.4/) (and
+[`schemas/0.3/`](../schemas/0.3/) in a run for v0.3).
 
 ## Run it
 
@@ -56,11 +58,11 @@ that need more say so and are skipped. Widen it with:
 | `--allow-writes` | Write test pages. Every page lives under `pcp-conformance/<run id>/` (one under `style/`, for the §5.7 default) and carries a unique canary string. **Use a throwaway context** and delete the context afterwards: no required PCP tool deletes pages. If the server offers `erase_request`, that removes them too. |
 | `--allow-load` | Send a burst of bad token requests to check rate limiting (SEC-01). Only against a test deployment. |
 | `--other-endpoint URL` | A second context of the same person, for audience binding (AUTH-25) and separation (CTX-06). With `--allow-writes` the suite writes one canary page into it too, so it must also be a throwaway context. |
-| `--second-token T` or `--second-login NAME`, `--private-partition P` | A second principal and a partition it cannot read, for the team checks. The v0.4 checks of further partitions (`also_in`) use them too, and find the other partitions they need in the two principals' `partition_list` answers: one the first principal can write and the second can read, and, for some checks, one more that the second cannot read. A check that lacks a partition says so and is skipped. |
+| `--second-token T` or `--second-login NAME`, `--private-partition P` | A second principal and a partition it cannot read, for the team checks. The checks of further partitions (`also_in`) use them too, and find the other partitions they need in the two principals' `partition_list` answers: one the first principal can write and the second can read, and, for some checks, one more that the second cannot read. A check that lacks a partition says so and is skipped. |
 | `--delegated-token T` | An agent token acting for a human, for the delegation checks. |
 | `--scan-path DIR` | The server's data directory. Under `user` custody the suite writes a canary and searches every file for it (KEY-05). |
 | `--revocation-wait S` | How long to wait for a revoked grant to stop working (default 300, the SPEC's bound). |
-| `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.3`. Requirements tagged `v0.4` in `docs/conformance.md` run only for `0.4`. v0.4 is still a draft: its requirements are proposals until it is released. |
+| `--pcp-version V` | The PCP version to check: `0.3` or `0.4`. By default, the version the context document announces, else `0.4`. A run checks documents against the schema set of that version (`schemas/<version>/`). Requirements tagged `v0.4` in `docs/conformance.md` are left out of a run for `0.3`. A server emits one version (SPEC §2.6), so a run for a version the server does not announce fails DISC-03. |
 | `--connection ID` | A connection present and enabled in the context, for the CONN checks that need one. Without it they look for connection tools in `tools/list` and skip if there are none. |
 | `--connection-hook URL` | A test hook that adds, removes and changes connections during the run, so the CONN checks that need a connection to come and go can run (CONN-07, 08, 09, 13, 17, 28). The reference server offers one in `--test-mode`; see [Connection hook](#connection-hook). |
 | `--changes-hook URL` | A test hook that deletes a page and expires change-feed cursors, for the two change-feed cases that no PCP tool can set up (the `deleted` reason in MEM-33, and a cursor past the window in MEM-37). Without it MEM-37 still runs, with a cursor the server never issued. The other change-feed checks need only `--allow-writes`. The reference server offers the hook in `--test-mode`; see [Changes hook](#changes-hook). |
@@ -104,9 +106,12 @@ An id that more than one check covers has one entry, with the first of these tha
 
 ## The reference server
 
-[`reference/server.py`](reference/server.py) is a small PCP server, in memory
-and in one file, that exists so the suite can run in CI. It is not for real
-data. It serves three contexts on `127.0.0.1`: a personal one, a work one
+[`reference/server.py`](reference/server.py) is a small PCP v0.4 server, in
+memory and in one file, that exists so the suite can run in CI. It is not for
+real data. It emits `"pcp_version": "0.4"` and its documents validate against
+[`schemas/0.4/`](../schemas/0.4/). It has no v0.3 mode: a server emits one
+version (SPEC §2.6), and the v0.3 reference server is the one in the `v0.3`
+tag. It serves three contexts on `127.0.0.1`: a personal one, a work one
 controlled by an organization, and a team one with partitions and review.
 In `--test-mode` it approves authorizations at once for the user named by
 `login_hint`.
@@ -118,28 +123,40 @@ on `default`, also writes on `shared`, and has nothing on `private` and
 `vault`. `vault` carries its own `encryption` declaration, the same as the
 context's, for the checks of SPEC §9.1.9.
 
-With `--feature changes` every context declares the `changes` feature and
-offers `memory_changes` (SPEC §5.8). It is off by default: the feature is a
-v0.4 draft, and the 0.3 discovery schema does not accept it yet.
+The personal and team contexts declare the `changes` feature and offer
+`memory_changes` (SPEC §5.8). The work context does not, so one run checks a
+context without the feed: it must not list `memory_changes` (TOOL-22). Every
+document of the host carries `connection_types` with the one type of test
+connection it offers, `notes`.
 
 ```bash
 conformance/run-reference.sh .venv/bin/python
 ```
 
-runs the self-check and the suite against all three contexts. Then come the
-v0.4 checks, each run with `--pcp-version 0.4` and `--only`:
+runs the self-check and then three full runs for v0.4, each with
+`--allow-writes`, `--allow-register`, `--allow-load` and the test hooks the
+context has:
 
-1. the connection checks against the personal context, with test connections
-   from the [connection hook](#connection-hook);
-2. the checks of further partitions (`also_in`) and of a partition's own
-   `encryption` against the team context;
-3. `also_in` in a context without partitions (a non-empty list is
-   rejected, an empty one has no effect), and a context that does not
-   declare the change feed (it does not list `memory_changes`, TOOL-22),
-   against the personal context;
-4. the change-feed checks against a server started with `--feature changes`,
-   once on the personal context (with both hooks) and once on the team
-   context (partitions, review and a second principal).
+1. the personal context, with the work context as the second context, the
+   [connection hook](#connection-hook) and the [changes hook](#changes-hook);
+2. the work context, with the personal context as the second context and
+   the connection hook. It has no change feed;
+3. the team context, with a second principal (`scout`), the partition
+   `private` that `scout` cannot read, the personal context as the second
+   context, and both hooks.
+
+No requirement fails or warns in these runs. A requirement the suite checks
+(`S` or `S+`) either passes or is marked `N/A` with the reason, except these,
+which stay `SKIP` because the reference server lacks what they need:
+
+| Id | Runs | Why it is skipped |
+|---|---|---|
+| EXP-04 | all three | The server has no export (`export` is `false`), so `export_create` is not offered. The suite then asks for a check of the export audit entry on a management surface, and the server has none |
+| ERA-02 | all three | `erase_request` is not offered, and the server has no management surface to check subject matching on |
+| AUD-06 | personal | Needs a principal who is not the controller. The personal context has one principal. The work and team runs check it |
+
+Because `export` is `false`, no conformance claim is possible for the
+reference server, and each run says so in a note.
 
 Last, the suite runs against eleven deliberately broken builds of the server,
 each of which must make it fail on the requirement it breaks:

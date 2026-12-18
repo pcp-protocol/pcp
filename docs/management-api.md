@@ -1,9 +1,10 @@
-# PCP management API: draft for v0.3 (informative)
+# PCP management API: draft (informative)
 
 Status: DRAFT. Informative: a host that offers the same functions through a
 UI only, or through a differently shaped API, still conforms. Updated
 2026-10-19 for SPEC v0.3 §7.5 and §8, and 2026-10-20 for §3.4 (grants),
-§9.1 (keys) and §9.2 (offboarding).
+§9.1 (keys) and §9.2 (offboarding). v0.4 added narrowing a grant (§3.4
+item 10). Making this draft a standard surface is planned for v0.5.
 
 ## Why this document exists
 
@@ -123,7 +124,7 @@ be audited individually, like MCP access.
 ## Open questions
 
 - Pagination and rate-limit headers.
-- Whether to standardize this surface in v0.4 (SPEC §11), and whether the
-  conformance suite (Phase 5) should exercise it or only the archive.
+- Whether to standardize this surface in v0.5 (SPEC §11), and whether the
+  conformance suite should exercise it or only the archive.
 - A signed manifest or a detached signature for held archives (SPEC §8.3,
-  deferred to v0.4).
+  planned for v0.5).

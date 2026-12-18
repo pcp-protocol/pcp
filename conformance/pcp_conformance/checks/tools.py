@@ -121,6 +121,19 @@ def tool_list(t, rec):
         m = (x.get("_meta") or {}).get("pcp.connection")
         if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"] not in conns:
             conns.append(m["id"])
+    added = None
+    if not conns and t.opts.connection_hook:
+        # No connection yet, and a test hook: add one for this check and list the tools again.
+        from .connections import _hook, _cid
+        try:
+            added = _cid(t, "t")
+            _hook(t)("add", id=added, type="notes", label="Test notes t", data="live")
+            _, again = t.mcp(t._cache["tools"][2]).list_tools()
+            tools = again or tools
+            conns = [m["id"] for m in ((x.get("_meta") or {}).get("pcp.connection") for x in tools)
+                     if isinstance(m, dict) and isinstance(m.get("id"), str)]
+        except Skip:
+            added = None
     if conns:
         cbad = [c for c in conns if not re.match(r"^[a-z][a-z0-9]{0,15}$", c) or c in RESERVED]
         ctools = [x for x in tools if x["name"].split("_")[0] in conns]
@@ -138,6 +151,11 @@ def tool_list(t, rec):
                    f"tools {other} are neither standard nor declared as an extension or connection")
     else:
         rec.na("TOOL-15", "no extension tools")
+    if added:
+        try:
+            _hook(t)("remove", id=added)
+        except Skip:
+            pass
 
 
 @check("TOOL-06", "TOOL-07", "TOOL-08", "TOOL-09", "TOOL-10", "TOOL-12", "MEM-19", "PROF-01", "PROF-02", "PROF-05",

@@ -3,8 +3,8 @@
 <img src="assets/banner.svg" alt="PCP, the Portable Context Protocol: portable AI context behind one URL you control" width="100%">
 
 <p>
-  <a href="https://github.com/pcp-protocol/pcp/blob/main/SPEC.md"><img src="https://img.shields.io/badge/spec-v0.3-185FA5?style=flat-square&labelColor=12243A" alt="Spec v0.3"></a>
-  <a href="#status"><img src="https://img.shields.io/badge/status-request%20for%20comments-85B7EB?style=flat-square&labelColor=12243A" alt="Request for comments"></a>
+  <a href="https://github.com/pcp-protocol/pcp/blob/main/SPEC.md"><img src="https://img.shields.io/badge/spec-v0.4--rc1-185FA5?style=flat-square&labelColor=12243A" alt="Spec v0.4, release candidate 1"></a>
+  <a href="#status"><img src="https://img.shields.io/badge/status-release%20candidate-85B7EB?style=flat-square&labelColor=12243A" alt="Release candidate, open for comment"></a>
   <a href="https://github.com/pcp-protocol/pcp/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/pcp-protocol/pcp/check.yml?branch=main&style=flat-square&labelColor=12243A&label=conformance%20suite" alt="Conformance suite on the reference server"></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/built%20on-MCP%20·%20OAuth%202.1%20·%20Markdown-185FA5?style=flat-square&labelColor=12243A" alt="Built on MCP, OAuth 2.1 and Markdown"></a>
   <a href="https://github.com/pcp-protocol/pcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-4B5A6B?style=flat-square&labelColor=12243A" alt="Apache 2.0"></a>
@@ -16,11 +16,11 @@
 
 Your profile, your memory, your connections, behind one URL you control,<br>usable by any AI assistant, on any device, from any vendor.
 
-[Read the spec](SPEC.md) · [Conformance suite](https://github.com/pcp-protocol/pcp/tree/main/conformance) · [Schemas](https://github.com/pcp-protocol/pcp/tree/main/schemas/0.3) · [Implementations](#implementations) · [Roadmap](ROADMAP.md) · [Get involved](#get-involved)
+[Read the spec](SPEC.md) · [Conformance suite](https://github.com/pcp-protocol/pcp/tree/main/conformance) · [Schemas](https://github.com/pcp-protocol/pcp/tree/main/schemas/0.4) · [Implementations](#implementations) · [Roadmap](ROADMAP.md) · [Get involved](#get-involved)
 
 </div>
 
-**14** standard MCP tools · **197** testable requirements · **3** context kinds · **1** URL · **0** new transports
+**15** standard MCP tools · **292** testable requirements · **3** context kinds · **1** URL · **0** new transports
 
 PCP is open and independent. It belongs to no company or product. Anyone can implement it, free, for any purpose, without asking. Changes are proposed and decided in public; see [`GOVERNANCE.md`](GOVERNANCE.md).
 
@@ -44,11 +44,13 @@ GET /.well-known/pcp.json
 
 ```json
 {
-  "pcp_version": "0.3",
+  "pcp_version": "0.4",
   "kind": "personal",
+  "controller_type": "human",
   "mcp_endpoint": "https://ctx.example.com/mcp",
-  "profile_extensions": ["pcp.health"],
-  "connections": ["notes"],
+  "resource_metadata": "https://ctx.example.com/.well-known/oauth-protected-resource/mcp",
+  "connection_types": ["notes", "mail"],
+  "features": ["changes"],
   "export": true,
   "encryption": { "key_custody": "user", "readable_by": ["principals", "host_in_request"] }
 }
@@ -77,7 +79,7 @@ pip install -r conformance/requirements.txt
 conformance/run-reference.sh .venv/bin/python
 ```
 
-It starts a small in-memory server with a personal, a work and a team context, checks all three, then checks four deliberately broken builds and expects each one to fail. Then point the suite at your own server. It is read-only by default:
+It starts a small in-memory v0.4 server with a personal, a work and a team context, checks all three, then checks eleven deliberately broken builds and expects each one to fail. Then point the suite at your own server. It is read-only by default:
 
 ```bash
 cd conformance
@@ -92,7 +94,7 @@ PCP is a small specification built entirely on standards you already use: [MCP](
 
 ### 01 · Discovery
 
-One JSON document at `/.well-known/pcp.json` says which version a server speaks, what kind of context it serves, where its MCP endpoint is, which profile extensions and connections it offers, and who can read the data. A host can serve many contexts; a client is bound to one per grant. _SPEC §2_
+One JSON document at `/.well-known/pcp.json` says which version a server speaks, what kind of context it serves, where its MCP endpoint is, which optional features it uses, which types of connection the host offers, and who can read the data. What a person linked to a personal context is not in it: that is personal data. A host can serve many contexts; a client is bound to one per grant. _SPEC §2_
 
 ### 02 · Authorization and consent
 
@@ -108,13 +110,13 @@ Long-term memory as Markdown pages with YAML frontmatter, at paths a person can 
 
 ### 05 · One tool surface
 
-Fourteen standard tools, each with an input and output schema, a title and annotations, so every client sees the same surface on every server.
+Fifteen standard tools, each with an input and output schema, a title and annotations, so every client sees the same surface on every server.
 
 | Read | Write | Govern |
 |---|---|---|
-| `context_brief` · `profile_get` · `memory_search` · `memory_read` · `memory_list` · `partition_list` | `profile_update` · `memory_write` · `memory_propose` | `review_list` · `review_resolve` · `audit_list` · `export_create` · `erase_request` |
+| `context_brief` · `profile_get` · `memory_search` · `memory_read` · `memory_list` · `memory_changes` · `partition_list` | `profile_update` · `memory_write` · `memory_propose` | `review_list` · `review_resolve` · `audit_list` · `export_create` · `erase_request` |
 
-_SPEC §6 · [`tools.schema.json`](https://github.com/pcp-protocol/pcp/blob/main/schemas/0.3/tools.schema.json)_
+_SPEC §6 · [`tools.schema.json`](https://github.com/pcp-protocol/pcp/blob/main/schemas/0.4/tools.schema.json)_
 
 ### 06 · Scopes, delegation and audit
 
@@ -139,7 +141,9 @@ A small vocabulary for who holds the keys and who can read the data (`key_custod
 
 ## Status
 
-**v0.3, request for comments.** v0.3 is the first version independent implementations can build against and test each other with: a team context model, export and import with a checkable archive, authorization for current MCP, defined key custody, and a [conformance suite](https://github.com/pcp-protocol/pcp/tree/main/conformance). PCP is pre-1.0, so a later v0.x may still change things, with migration notes. For the previous text, pin the [`v0.2-draft`](https://github.com/pcp-protocol/pcp/tree/v0.2-draft) tag.
+**v0.4, release candidate 1 (v0.4-rc1).** v0.4 gives connections their rules: what discovery reveals, stable ids, an error for a connection that needs the person, and what a host may keep. It also adds key custody per partition, a change feed, pages that further partitions can read, reference imports, and a defined meaning for `pcp_version`. The candidate is open for comment for at least 14 days before it is tagged. The [release notes](docs/release-notes-0.4.md) say what is new, and [SPEC Appendix C](SPEC.md#appendix-c-migrating-from-v03-informative) says what a v0.3 server or client changes.
+
+v0.3 is the released version, and the first one independent implementations can build against and test each other with: pin the [`v0.3`](https://github.com/pcp-protocol/pcp/tree/v0.3) tag for it. PCP is pre-1.0, so a later v0.x may still change things, with migration notes.
 
 This is the right time to shape the protocol. Early feedback changes the spec; later feedback changes v2.
 
@@ -149,11 +153,12 @@ What comes next, version by version: [`ROADMAP.md`](ROADMAP.md).
 
 Anyone can build a PCP server or client. Listing is open to every implementation, open source or commercial, self-hosted or hosted, and is never an endorsement. Building one? Open a PR to add it.
 
-No implementation claims v0.3 conformance yet. The [conformance suite](https://github.com/pcp-protocol/pcp/tree/main/conformance) checks a server against every requirement in [`docs/conformance.md`](docs/conformance.md), and SPEC §10 says how to claim a profile.
+No implementation claims conformance yet. The [conformance suite](https://github.com/pcp-protocol/pcp/tree/main/conformance) checks a server against every requirement in [`docs/conformance.md`](docs/conformance.md), and SPEC §10 says how to claim a profile.
 
 | Project | Role | License | Status |
 |---|---|---|---|
-| [TomaTío](https://tomatio.ai) | **Reference implementation.** A WordPress plugin that gives teams of people and AI agents a shared memory; serves `team` contexts, with PCP export and import | Open source (GPL) | Implements v0.3 `team` contexts; conformance not yet claimed |
+| [TomaTío](https://tomatio.ai) | **Reference implementation.** A WordPress plugin that gives teams of people and AI agents a shared memory; serves `team` contexts, with PCP export and import | Open source (GPL) | Implements v0.3 `team` contexts; v0.4 in progress; conformance not yet claimed |
+| [MultiPass](https://multipass.host) | A hosted personal context: one person's memory and profile, reachable from any MCP client, with keys the person holds | Commercial, hosted | Serves v0.4 `personal` contexts; conformance not yet claimed |
 | [Refugio](https://github.com/Phantazein-apps/refugio) | A local AI for the Mac (Ollama) that reaches your own tools over MCP | Open source (MIT) | PCP client planned; it connects only to local stdio MCP servers today, and networked contexts need Streamable HTTP with OAuth (SPEC §3) |
 
 The reference implementation is the one maintainers test the spec against first. It is an implementation like any other: it does not own PCP, has no special standing in decisions, and nothing in the spec depends on it.
@@ -186,12 +191,12 @@ See [`CONTRIBUTING.md`](https://github.com/pcp-protocol/pcp/blob/main/CONTRIBUTI
 |---|---|
 | [`SPEC.md`](SPEC.md) | The protocol specification |
 | [`ROADMAP.md`](ROADMAP.md) | What each version needs, and where to help |
-| [`schemas/0.3/`](https://github.com/pcp-protocol/pcp/tree/main/schemas/0.3) | JSON Schemas: discovery, profiles, memory page frontmatter, tools, audit entries, export manifest, erasure receipts |
-| [`examples/0.3/`](https://github.com/pcp-protocol/pcp/tree/main/examples/0.3) | Examples that validate against the schemas (`invalid/` ones must fail) |
+| [`schemas/0.4/`](https://github.com/pcp-protocol/pcp/tree/main/schemas/0.4) | JSON Schemas for v0.4: discovery, protected resource metadata, profiles and extension namespaces, memory page frontmatter, tools, connections, audit entries, export manifest, erasure receipts. [`schemas/0.3/`](https://github.com/pcp-protocol/pcp/tree/main/schemas/0.3) keeps the schemas of v0.3, unchanged |
+| [`examples/0.4/`](https://github.com/pcp-protocol/pcp/tree/main/examples/0.4) | Examples that validate against the schemas (`invalid/` ones must fail). [`examples/0.3/`](https://github.com/pcp-protocol/pcp/tree/main/examples/0.3) keeps those of v0.3 |
 | [`scripts/validate_schemas.py`](https://github.com/pcp-protocol/pcp/blob/main/scripts/validate_schemas.py) | Checks every schema, example and example archive (`pip install jsonschema pyyaml`) |
 | [`conformance/`](https://github.com/pcp-protocol/pcp/tree/main/conformance) | The conformance suite, its reference server, and the archive checker |
 | [`extensions/`](https://github.com/pcp-protocol/pcp/tree/main/extensions) | Extension namespace registry and authoring guide |
-| [`docs/`](https://github.com/pcp-protocol/pcp/tree/main/docs) | The conformance requirements, the [errata](docs/errata.md), and informative guides: [connecting a client](docs/connect-a-client.md), interop with other memory formats, management API, networking, profile bootstrap, style profiles |
+| [`docs/`](https://github.com/pcp-protocol/pcp/tree/main/docs) | The conformance requirements, the [release notes for v0.4](docs/release-notes-0.4.md), the [errata](docs/errata.md), and informative guides: [connecting a client](docs/connect-a-client.md), interop with other memory formats, management API, networking, profile bootstrap, style profiles |
 | [`SECURITY.md`](SECURITY.md) | Threat model and best practices for self-hosters and hosts |
 | [`CONTRIBUTING.md`](https://github.com/pcp-protocol/pcp/blob/main/CONTRIBUTING.md) | How to help |
 | [`GOVERNANCE.md`](GOVERNANCE.md) | How spec changes are proposed and decided |

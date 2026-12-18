@@ -121,9 +121,13 @@ def review(t, rec):
 
 @check("SCOPE-06", "SCOPE-07", writes=True)
 def delegation(t, rec):
-    if "delegation" not in t.features() or not t.opts.delegated_token:
+    if "delegation" not in t.features():
         for rid in ("SCOPE-06", "SCOPE-07"):
-            rec.skip(rid, "needs the delegation feature and --delegated-token (an agent token acting for a human)")
+            rec.na(rid, "the context does not declare the delegation feature")
+        return
+    if not t.opts.delegated_token:
+        for rid in ("SCOPE-06", "SCOPE-07"):
+            rec.skip(rid, "needs --delegated-token (an agent token acting for a human)")
         return
     t.need_writes()
     d = t.mcp(t.opts.delegated_token)

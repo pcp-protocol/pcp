@@ -25,4 +25,4 @@ body:
     id: version
     attributes:
       label: Version
-      description: Spec version or commit, for example v0.3.
+      description: Spec version or commit, for example v0.4.

@@ -72,25 +72,11 @@ class Target:
         return announced if announced in VERSIONS else DEFAULT_VERSION
 
     def _schema_set(self):
-        """Schemas for the run's version. A version whose set is still partial takes the
-        files it has and the rest from the default version."""
+        """The schema set of the version this run checks (schemas/<version>/). Every
+        version's set is complete, so a run never mixes two."""
         v = self.pcp_version
         if v not in self._schema_sets:
-            mod = self.validator_mod
-            saved = mod.SCHEMAS
-            schemas, registry = {}, None
-            try:
-                for ver in dict.fromkeys((DEFAULT_VERSION, v)):
-                    folder = ROOT / "schemas" / ver
-                    if not folder.is_dir():
-                        continue
-                    mod.SCHEMAS = folder
-                    got, reg = mod.load_schemas()
-                    schemas.update(got)
-                    registry = reg if registry is None else registry.combine(reg)
-            finally:
-                mod.SCHEMAS = saved
-            self._schema_sets[v] = (schemas, registry)
+            self._schema_sets[v] = self.validator_mod.load_schemas(ROOT / "schemas" / v)
         return self._schema_sets[v]
 
     @property

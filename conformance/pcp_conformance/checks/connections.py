@@ -352,7 +352,8 @@ def kept_pages(t, rec):
         paths = out.get("pages") or []
         if not paths:
             raise Skip("the hook's first sync wrote no pages")
-        tok = t.token(t.default_scopes(), fresh=True)
+        # The default grant of a team context can only propose, and a proposal changes nothing yet.
+        tok = t.token(sorted(set(t.default_scopes()) | {"memory:write"}), fresh=True)
         c = t.mcp(tok)
         problems, pages = [], {}
         for path in paths:
@@ -379,6 +380,8 @@ def kept_pages(t, rec):
                                         "expected_updated": (pages[mine].get("frontmatter") or {}).get("updated")})
             if not _reached(w):
                 problems.append(f"{mine}: a principal could not change a kept page ({w.error_code()})")
+            elif (w.structured() or {}).get("applied") is False:
+                raise Skip("the write became a proposal: needs a principal who can write the kept pages")
             else:
                 hook("sync", id=cid)
                 r = c.call("memory_read", {"path": mine})

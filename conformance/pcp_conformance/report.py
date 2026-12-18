@@ -7,7 +7,7 @@ import datetime
 
 from . import __version__
 
-SPEC_VERSION = "0.3"
+SPEC_VERSION = "0.4"
 FORMAT = 1
 ORDER = ("fail", "warn", "pass", "skip", "manual")
 SECRET_OPTIONS = ("token", "second_token", "delegated_token")

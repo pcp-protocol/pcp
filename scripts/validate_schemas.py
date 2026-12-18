@@ -17,9 +17,10 @@ Draft 2020-12, then validates every example under examples/<version>/:
   import/*.json         against export.manifest.schema.json#/$defs/import_report
   export/<archive>/     every check of SPEC §8.3 (see check_archive below)
 
-Without an argument it checks every version under schemas/, in order. A
-version directory may hold only the schemas that version adds; its
-examples are checked against its own schemas only.
+Without an argument it checks every version under schemas/, in order. Each
+version directory is a full schema set, and its examples are checked
+against its own schemas only. schemas/0.4 is the current set; schemas/0.3
+is the frozen set of the earlier version.
 
 Files under an invalid/ subdirectory must FAIL validation; an archive under
 export/invalid/ must fail at least one archive check.
@@ -49,9 +50,10 @@ from referencing import Registry, Resource
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VERSIONS = sorted((p.name for p in (ROOT / "schemas").iterdir() if p.is_dir()),
                   key=lambda v: tuple(int(n) for n in v.split(".")))
-# The version the conformance suite loads when it imports this module
-# (conformance/pcp_conformance); run() switches these per version.
-VERSION = "0.3"
+# The current version: the set load_schemas() reads when no folder is given
+# (the conformance suite passes the folder of the version it checks); run()
+# switches these per version.
+VERSION = "0.4"
 SCHEMAS = ROOT / "schemas" / VERSION
 EXAMPLES = ROOT / "examples" / VERSION
 
@@ -68,9 +70,9 @@ CoreLoader.yaml_implicit_resolvers = {
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
-def load_schemas():
+def load_schemas(folder=None):
     schemas, registry = {}, Registry()
-    for path in sorted(SCHEMAS.glob("*.json")):
+    for path in sorted((folder or SCHEMAS).glob("*.json")):
         schema = json.loads(path.read_text())
         Draft202012Validator.check_schema(schema)
         schemas[path.name] = schema
