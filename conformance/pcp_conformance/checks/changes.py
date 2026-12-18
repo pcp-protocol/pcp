@@ -8,17 +8,21 @@ Removals are made with PCP tools alone where that is possible: a page that
 becomes sensitive leaves the reach of a token without memory.sensitive:read,
 a page moved to another partition leaves the reach of a principal who cannot
 read that partition, and a page given a past `expires` is gone for everyone.
-A real deletion and an expired cursor need a test hook (--changes-hook); the
-reference server offers one in --test-mode (conformance/README.md).
+A real deletion and a cursor that expired need a test hook (--changes-hook);
+the reference server offers one in --test-mode (conformance/README.md). A
+cursor the server never issued needs none.
 
-SPEC §5.8 says what a change carries, and the schemas do not yet fix its JSON
-shape, so the suite reads a change by its members: one with a `reason` (at
-the top or under `removal`) is a removal, one with a `path` (at the top or
-under `page`) is a page.
+SPEC §5.8 item 2 fixes the shape of a change, as the draft schemas of v0.4
+do: one JSON object, which is a removal when it has `reason` (and then has
+`id`, `partition`, `changed_at` and `reason`, nothing else) and a page when
+it has `path` (the summary memory_list returns, with `changed_at` beside its
+other members). The suite accepts no other shape: a change nested under a
+member of its own, or one with both `reason` and `path`, is neither.
 """
 import base64
 import binascii
 import json
+import secrets
 
 from ..registry import Skip, check
 from . import connections as conn
@@ -26,22 +30,20 @@ from . import further, team
 from .memory import RFC3339_Z, _full
 
 REASONS = ("deleted", "erased", "expired")
+REMOVAL_MEMBERS = {"id", "partition", "changed_at", "reason"}
 PAST = "2001-01-01T00:00:00Z"
 
 
 def _norm(ch):
     """A change as the suite reads it: kind is "page", "removal" or None."""
-    if not isinstance(ch, dict):
+    if not isinstance(ch, dict) or ("reason" in ch) == ("path" in ch):
         return {"kind": None, "raw": ch}
-    inner = ch.get("removal") if isinstance(ch.get("removal"), dict) else None
-    if inner is not None or "reason" in ch:
-        d = {**ch, **(inner or {})}
-        return {"kind": "removal", "id": d.get("id"), "partition": d.get("partition"),
-                "changed_at": d.get("changed_at"), "reason": d.get("reason"), "raw": ch}
-    page = ch.get("page") if isinstance(ch.get("page"), dict) else ch
-    if isinstance(page.get("path"), str):
-        return {"kind": "page", "id": page.get("id"), "path": page["path"], "summary": page,
-                "changed_at": ch.get("changed_at") or page.get("changed_at"), "raw": ch}
+    if "reason" in ch:
+        return {"kind": "removal", "id": ch.get("id"), "partition": ch.get("partition"),
+                "changed_at": ch.get("changed_at"), "reason": ch.get("reason"), "raw": ch}
+    if isinstance(ch["path"], str):
+        return {"kind": "page", "id": ch.get("id"), "path": ch["path"], "changed_at": ch.get("changed_at"),
+                "summary": {k: v for k, v in ch.items() if k != "changed_at"}, "raw": ch}
     return {"kind": None, "raw": ch}
 
 
@@ -158,17 +160,25 @@ def _decodings(s):
     return out
 
 
-@check("TOOL-21", "MEM-25", tools=("memory_changes",))
+@check("TOOL-21", "TOOL-22", "MEM-25", tools=("memory_changes",))
 def change_feed_offered(t, rec):
     tok = t.any_token()
     c = t.mcp(tok)
     _, tools = c.list_tools()
     listed = "memory_changes" in {x.get("name") for x in tools or []}
     if "changes" not in t.features():
-        extra = ", although tools/list has memory_changes" if listed else ", and tools/list has no memory_changes"
-        rec.na("TOOL-21", "the context does not declare the changes feature" + extra)
+        rec.na("TOOL-21", "the context does not declare the changes feature")
         rec.na("MEM-25", "the context does not declare the changes feature")
+        if listed:
+            rec.fail("TOOL-22", "the context does not declare the changes feature, and tools/list has memory_changes")
+            return
+        r = c.call("memory_changes", {})
+        rec.expect("TOOL-22", r.result is None and bool(r.rpc_error),
+                   "memory_changes is not listed, but a call to it was not answered as a call to an unknown tool "
+                   f"({r.error_code() or ('a result' if r.result is not None else f'HTTP {r.http_status}')})",
+                   "memory_changes is not listed, and a call to it is answered as for an unknown tool")
         return
+    rec.na("TOOL-22", "the context declares the changes feature")
     rec.expect("TOOL-21", listed, f"the context declares changes, but tools/list has no memory_changes "
                f"(the token holds {sorted(t.granted(tok))})", "memory_changes is listed")
     if "memory:read" not in t.granted(tok) and t.granted(tok):
@@ -189,10 +199,10 @@ def change_feed_offered(t, rec):
     rec.expect("MEM-25", not problems, "; ".join(problems), "changes, next_cursor and has_more are there")
 
 
-@check("MEM-26", "MEM-27", "MEM-28", "MEM-29", "MEM-31", "MEM-39",
+@check("MEM-26", "MEM-27", "MEM-28", "MEM-29", "MEM-31", "MEM-39", "MEM-40", "MEM-41",
        tools=("memory_changes", "memory_write", "memory_list"), writes=True)
 def change_feed_order(t, rec):
-    ids = ("MEM-26", "MEM-27", "MEM-28", "MEM-29", "MEM-31", "MEM-39")
+    ids = ("MEM-26", "MEM-27", "MEM-28", "MEM-29", "MEM-31", "MEM-39", "MEM-40", "MEM-41")
     if not _uses(t, rec, ids):
         return
     t.need_writes()
@@ -219,11 +229,12 @@ def change_feed_order(t, rec):
     if order != [a, b, d]:
         got = [p.rsplit("/", 1)[-1].split("-")[1] for p in order]
         problems.append(f"pages written in the order a, b, c came back as {got or 'nothing'}")
-    stamps = [x.get("changed_at") for x in step.changes if x["kind"]]
-    if any(not isinstance(s, str) for s in stamps):
+    if any(not isinstance(x.get("changed_at"), str) for x in step.changes if x["kind"]):
         problems.append("a change has no changed_at")
-    elif stamps != sorted(stamps):
-        problems.append("changed_at goes backwards along the feed")
+    # Only the test pages: a removal that has no commit has no defined place (SPEC §5.8 item 10).
+    stamps = [x.get("changed_at") for x in mine]
+    if all(isinstance(s, str) for s in stamps) and stamps != sorted(stamps):
+        problems.append("changed_at goes backwards along the pages written in order")
     _put(c, a, f"Feed a, second version {canary}", title=title)
     again = _walk(c, step.cursor)
     if again.error is not None:
@@ -243,6 +254,9 @@ def change_feed_order(t, rec):
     listed = {x.get("path"): x for x in (lst.structured() or {}).get("pages") or []}
     latest = {x["path"]: x for x in step.pages() + again.pages()}
     problems = []
+    if odd:
+        problems.append("a change is neither a page summary with changed_at beside its members nor a removal "
+                        f"(SPEC §5.8 item 2): {json.dumps(odd[0])[:120]}")
     if a not in listed:
         problems.append("memory_list does not return the test page, so there is nothing to compare")
     for path in (a, b, d):
@@ -268,6 +282,30 @@ def change_feed_order(t, rec):
     rec.expect("MEM-26", fresh.error is None and not missing,
                fresh.why() if fresh.error is not None else f"a sync without a cursor does not list {missing}",
                f"a sync without a cursor listed {len(seen)} pages, the test pages among them")
+
+    # MEM-40: no result holds more than limit, and the calls that has_more asked for brought the rest.
+    two = _walk(c, start.cursor, limit=2)
+    problems = []
+    if two.error is not None:
+        problems.append(two.why())
+    for walk, limit in ((step, 1), (two, 2)):
+        if walk.sizes and max(walk.sizes) > limit:
+            problems.append(f"a call with limit {limit} returned {max(walk.sizes)} changes")
+    lost = [p.rsplit("/", 1)[-1] for p in (a, b, d) if p not in {x["path"] for x in two.pages()}]
+    if two.error is None and lost:
+        problems.append(f"following has_more with limit 2 did not bring {lost}")
+    rec.expect("MEM-40", not problems, "; ".join(problems),
+               f"no result held more than limit (limit 1 over {len(step.sizes)} calls, limit 2 over "
+               f"{len(two.sizes)}), and following has_more brought every change")
+
+    # MEM-41: every page summary in the feed has an id.
+    shown = start.pages() + step.pages() + again.pages() + fresh.pages()
+    bare = sorted({x["path"].rsplit("/", 1)[-1] for x in shown if not isinstance(x.get("id"), str) or not x["id"]})
+    if not shown:
+        rec.skip("MEM-41", "the feed listed no page")
+    else:
+        rec.expect("MEM-41", not bare, f"page summaries in the feed without an id: {bare[:4]}",
+                   f"{len(shown)} page summaries in the feed, each with an id")
 
     cursors = start.cursors + step.cursors + again.cursors + fresh.cursors
     needles = [canary, title, a, "pcp-conformance/"]
@@ -377,6 +415,9 @@ def change_feed_removals(t, rec):
             problems.append(f"{name}: no {', '.join(lacks)}")
         elif rm["reason"] not in REASONS:
             problems.append(f"{name}: reason {rm['reason']!r}")
+        more = sorted(set(rm["raw"]) - REMOVAL_MEMBERS)
+        if more:
+            problems.append(f"{name}: the removal has other members: {more}")
         raw = json.dumps(rm["raw"])
         shown = [what for what, needle in (("path", path), ("title", title), ("body", canary)) if needle in raw]
         if shown:
@@ -386,7 +427,7 @@ def change_feed_removals(t, rec):
         rec.skip("MEM-35", "no removal was listed, so there is none to look at")
     else:
         rec.expect("MEM-35", not problems, "; ".join(problems[:4]),
-                   f"{len(mine)} removals carry id, partition, changed_at and reason, and no path, title or text")
+                   f"{len(mine)} removals carry id, partition, changed_at and reason, and nothing else")
 
     # MEM-36: no removal for a page the caller never could read.
     problems = []
@@ -511,25 +552,40 @@ def change_feed_review(t, rec):
     rec.expect("MEM-32", not problems, "; ".join(problems), note)
 
 
-@check("MEM-37", tools=("memory_changes",), needs=("--changes-hook",))
+@check("MEM-37", tools=("memory_changes",))
 def change_feed_cursor_expired(t, rec):
     if not _uses(t, rec, ("MEM-37",)):
         return
-    hook = _hook(t)
     c = t.mcp(t.token(["memory:read"]))
     tip = _tip(c, rec, ("MEM-37",))
     if tip is None:
         return
-    hook("expire")
-    r = c.call("memory_changes", {"cursor": tip.cursor})
-    problems = []
+
+    def got(r):
+        return r.error_code() or ("a result" if r.result is not None else r.rpc_error or f"HTTP {r.http_status}")
+
+    # A cursor the server never issued: made up here, so it needs no hook.
+    problems, checked = [], ["a cursor the server did not issue"]
+    made_up = "pcpconf-" + secrets.token_urlsafe(18)
+    r = c.call("memory_changes", {"cursor": made_up})
     if r.error_code() != "cursor_expired":
-        problems.append(f"an expired cursor gave {r.error_code() or ('a result' if r.result is not None else r.http_status)!r}, "
-                        "not cursor_expired")
+        problems.append(f"a cursor the server did not issue gave {got(r)!r}, not cursor_expired")
+    try:
+        hook = _hook(t)
+    except Skip:
+        hook = None
+    if hook:
+        checked.append("an expired one")
+        hook("expire")
+        r = c.call("memory_changes", {"cursor": tip.cursor})
+        if r.error_code() != "cursor_expired":
+            problems.append(f"an expired cursor gave {got(r)!r}, not cursor_expired")
     fresh = _walk(c)
     if fresh.error is not None:
         problems.append("after cursor_expired, a call without a cursor failed: " + fresh.why())
-    rec.expect("MEM-37", not problems, "; ".join(problems), "cursor_expired, and a sync from the start then works")
+    rec.expect("MEM-37", not problems, "; ".join(problems),
+               f"cursor_expired for {' and '.join(checked)}, and a sync from the start then works" +
+               ("" if hook else " (a cursor past the window needs --changes-hook or a person)"))
 
 
 @check("CONN-33", tools=("memory_changes",), writes=True, needs=("--connection-hook",))
