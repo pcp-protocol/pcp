@@ -1,0 +1,88 @@
+{
+  "pcp_version": "0.4",
+  "manifest_version": "2",
+  "exported_at": "2026-12-02T09:00:00Z",
+  "exporter": {
+    "name": "example-team-server",
+    "version": "0.4.0-draft"
+  },
+  "requested_by": "org:example-lab",
+  "context": {
+    "kind": "team",
+    "controller": "org:example-lab",
+    "features": [
+      "partitions",
+      "review",
+      "changes"
+    ],
+    "path": "context.json",
+    "encryption": {
+      "key_custody": "host",
+      "readable_by": [
+        "principals",
+        "host",
+        "host_in_request",
+        "escrow"
+      ]
+    }
+  },
+  "coverage": "full",
+  "profile": {
+    "type": "none"
+  },
+  "memory": {
+    "path": "memory/",
+    "page_count": 2,
+    "sensitive_page_count": 0,
+    "review_counts": {
+      "approved": 2,
+      "proposed": 0,
+      "rejected": 0
+    },
+    "partition_counts": {
+      "default": 1,
+      "research": 1
+    },
+    "index_included": false
+  },
+  "audit": {
+    "path": "audit/log.jsonl",
+    "entries": 3,
+    "truncated": false
+  },
+  "connections": [
+    {
+      "id": "notion",
+      "path": "connections/notion.json",
+      "credentials_included": false
+    }
+  ],
+  "credentials_included": false,
+  "files": [
+    {
+      "path": "audit/log.jsonl",
+      "sha256": "f8b3f149b4964b16e7cce7a26de78716f4e770212585d802aaf7367f5ff59015",
+      "bytes": 630
+    },
+    {
+      "path": "connections/notion.json",
+      "sha256": "4299493c18d46d7c2831e845eef28d741c18d53a04a2fdc92fb28e1593c197cc",
+      "bytes": 177
+    },
+    {
+      "path": "context.json",
+      "sha256": "a6c6f7fc7c044871be07297a5f5f14930689d1a5efa2c9b1c55c4dc3bd69e51d",
+      "bytes": 1893
+    },
+    {
+      "path": "memory/decisions/retrieval-public-set.md",
+      "sha256": "06c4dfcb9732507bf34bf8b6dc1419dd6235f415ad91a86d36ede4030415dc40",
+      "bytes": 402
+    },
+    {
+      "path": "memory/research/retrieval-evaluation.md",
+      "sha256": "162818fd0858f07302e935f1fd5ceac1ec530c874af1335417a257c077e2be79",
+      "bytes": 378
+    }
+  ]
+}

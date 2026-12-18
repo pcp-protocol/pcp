@@ -1,0 +1,42 @@
+{
+  "partitions": [
+    {
+      "name": "operations",
+      "label": "Operations",
+      "access": [
+        "read",
+        "write"
+      ],
+      "review_required": false
+    },
+    {
+      "name": "ines-private",
+      "access": [
+        "read",
+        "write"
+      ],
+      "review_required": false,
+      "encryption": {
+        "key_custody": "device",
+        "readable_by": [
+          "principals"
+        ],
+        "e2e": true
+      }
+    },
+    {
+      "name": "lab-notes",
+      "access": [
+        "read"
+      ],
+      "encryption": {
+        "key_custody": "user",
+        "readable_by": [
+          "principals",
+          "host_in_request",
+          "escrow"
+        ]
+      }
+    }
+  ]
+}

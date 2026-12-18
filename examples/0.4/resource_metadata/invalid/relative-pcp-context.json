@@ -1,0 +1,16 @@
+{
+  "resource": "https://host.example/pcp/dana/mcp",
+  "authorization_servers": [
+    "https://host.example"
+  ],
+  "scopes_supported": [
+    "profile.core:read",
+    "memory:read",
+    "memory:write"
+  ],
+  "bearer_methods_supported": [
+    "header"
+  ],
+  "resource_name": "Dana's personal context",
+  "pcp_context": "/pcp/dana/.well-known/pcp.json"
+}

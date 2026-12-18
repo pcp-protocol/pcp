@@ -166,8 +166,15 @@ def further_partition_readers(t, rec):
         lo = b.call("memory_list", {"prefix": prefix, "partition": k.b_other})
         if page in _blob(lo):
             problems.append(f"memory_list with partition {k.b_other}, which the page is not in, returns it")
+    # The reader cannot read the owner partition, so a filter on the owner never matches the page for it.
+    for name, args in (("memory_list", {"prefix": prefix, "partition": k.private}),
+                       ("memory_search", {"query": canary, "partitions": [k.private]})):
+        if page in _blob(b.call(name, args)):
+            problems.append(f"{name} filtered on the owner partition returns the page to a caller who cannot "
+                            "read that partition")
     rec.expect("SCOPE-17", not problems, "; ".join(problems),
-               "matched by its owner partition and by the further partition the caller reads")
+               "matched by its owner partition for its reader and by the further partition the caller reads, "
+               "and not by the owner partition for a caller who cannot read it")
 
     # SCOPE-10: also_in opens the page to nobody else.
     if not k.hidden:
@@ -337,13 +344,81 @@ def also_in_without_partitions(t, rec):
     t.need_writes()
     c = t.mcp(t.token(["memory:read", "memory:write"]))
     path = t.test_path("also-in-no-partitions")
+    problems = []
     r = _write(c, path, "also_in without partitions", also_in=[f"pcpconf-{t.run_id}"])
-    if r.error_code() == "invalid_input":
-        rec.ok("SCOPE-13", "invalid_input")
+    if r.error_code() != "invalid_input":
+        kept = _fm(c, path).get("also_in") if _ok(r) else None
+        problems.append(f"a write with a non-empty also_in gave {_code(r)!r}" +
+                        (", and the key was dropped silently" if _ok(r) and not kept else ""))
+    # An empty array names no partition: it is accepted and has no effect.
+    empty = t.test_path("also-in-empty-no-partitions")
+    r = _write(c, empty, "an empty also_in without partitions", also_in=[])
+    fm = _fm(c, empty)
+    if not _ok(r):
+        problems.append(f"a write with an empty also_in gave {_code(r)!r}; it is accepted and has no effect")
+    elif fm.get("also_in") or fm.get("partition", "default") != "default":
+        problems.append(f"after a write with an empty also_in the page has also_in {fm.get('also_in')!r} and "
+                        f"partition {fm.get('partition')!r}")
+    rec.expect("SCOPE-13", not problems, "; ".join(problems),
+               "invalid_input for a non-empty also_in; an empty array is accepted and has no effect")
+
+
+@check("SCOPE-18", tools=("memory_write", "memory_propose", "memory_read", "review_resolve"), writes=True)
+def also_in_and_review(t, rec):
+    if _na(t, rec, ("SCOPE-18",)):
         return
-    kept = _fm(c, path).get("also_in") if _ok(r) else None
-    rec.fail("SCOPE-13", f"a write with also_in gave {_code(r)!r}" +
-             (", and the key was dropped silently" if _ok(r) and not kept else ""))
+    if "review" not in t.features():
+        rec.na("SCOPE-18", "the context does not use review")
+        return
+    k = cast(t)
+    a, b = k.a, k.b
+    canary = t.canary("alsor")
+    prefix = t.test_path(f"further-{canary[-6:]}-")
+    problems, parts = [], []
+
+    # A principal with propose and no write on the owner partition cannot change also_in.
+    owner = next((n for n in sorted(k.pb) if "propose" in k.pb[n] and "write" not in k.pb[n]
+                  and "write" in k.pa.get(n, ())), None)
+    target = next((n for n in sorted(k.pb) if "write" in k.pb[n] and n != owner and "write" in k.pa.get(n, ())), None)
+    if owner and target:
+        page = prefix + "proposed"
+        w = _write(a, page, f"Proposed {canary}", partition=owner)
+        plain = b.call("memory_propose", {"path": page, "body": f"Proposed, a plain change {canary}",
+                                          "frontmatter": {"title": "proposed"}})
+        if _ok(w) and plain.result is not None and not plain.is_tool_error():
+            for name in ("memory_propose", "memory_write"):
+                r = b.call(name, {"path": page, "body": f"Proposed, with also_in {canary}",
+                                  "frontmatter": {"title": "proposed", "also_in": [target]}})
+                if r.error_code() != "forbidden":
+                    problems.append(f"{name} by a principal with only propose on {owner}, carrying a different "
+                                    f"also_in, gave {_code(r)!r}, not forbidden")
+            if _fm(a, page).get("also_in"):
+                problems.append("the page's also_in changed")
+            parts.append(f"a proposal that carries a different also_in is forbidden to a principal with only "
+                         f"propose on {owner}")
+
+    # A change that goes through review takes effect when it is approved, not before.
+    held = prefix + "held"
+    w = _write(a, held, f"Held {canary}", partition=k.private)
+    p = a.call("memory_propose", {"path": held, "body": f"Held {canary}",
+                                  "frontmatter": {"title": "held", "also_in": [k.further]}})
+    if _ok(w) and p.result is not None and not p.is_tool_error():
+        if b.call("memory_read", {"path": held}).error_code() != "not_found":
+            problems.append("a proposed also_in opened the page before it was approved")
+        parts.append("a proposed also_in opens nothing before approval")
+        if "review_resolve" in {x["name"] for x in (a.list_tools()[1] or [])}:
+            res = a.call("review_resolve", {"path": held, "revision": (p.structured() or {}).get("revision", ""),
+                                            "verb": "approve"})
+            if res.result is not None and not res.is_tool_error():
+                if canary not in _blob(b.call("memory_read", {"path": held})):
+                    problems.append("after the proposal was approved, the reader of the further partition "
+                                    "cannot read the page")
+                parts.append("it takes effect when approved")
+    if not parts:
+        rec.skip("SCOPE-18", "needs a partition the second principal can propose on and not write, or a proposal "
+                             "by the first principal; neither worked here")
+    else:
+        rec.expect("SCOPE-18", not problems, "; ".join(problems), "; ".join(parts))
 
 
 @check("KEY-23", "KEY-24", tools=("partition_list",))
