@@ -94,6 +94,33 @@ def protected_resource_metadata(t, rec):
                "metadata has no Access-Control-Allow-Origin: *")
 
 
+@check("DISC-15")
+def context_document_from_metadata(t, rec):
+    """SPEC §2.5: a client that has only the endpoint URL finds the context document through the metadata."""
+    _, prm = t.prm
+    if prm is None:
+        rec.fail("DISC-15", "no protected resource metadata")
+        return
+    url = prm.get("pcp_context")
+    if not isinstance(url, str) or not url:
+        rec.fail("DISC-15", "the protected resource metadata has no pcp_context")
+        return
+    if origin_of(url) != origin_of(t.endpoint):
+        rec.fail("DISC-15", f"pcp_context {url!r} is not on the origin of the endpoint {t.endpoint!r}")
+        return
+    r = t.http.get(url, headers={"Accept": "application/json"})
+    doc = r.json() if r.status == 200 and r.is_json() else None
+    if not isinstance(doc, dict):
+        rec.fail("DISC-15", f"pcp_context {url} gave HTTP {r.status} {r.content_type}")
+        return
+    problems = []
+    if doc.get("mcp_endpoint") != t.endpoint:
+        problems.append(f"its mcp_endpoint is {doc.get('mcp_endpoint')!r}, not {t.endpoint!r}")
+    if doc.get("resource_metadata") != t.prm_url:
+        problems.append(f"its resource_metadata is {doc.get('resource_metadata')!r}, not {t.prm_url!r}")
+    rec.expect("DISC-15", not problems, f"the document at pcp_context {url}: " + "; ".join(problems))
+
+
 @check("AUTH-09")
 def origin_root_metadata(t, rec):
     if not t.multi_context:

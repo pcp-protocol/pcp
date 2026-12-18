@@ -48,7 +48,7 @@ echo "== work context"
 echo "== team context"
 "$PY" -m pcp_conformance run $TEAM --allow-writes --allow-register --allow-load --revocation-wait 10
 echo "== connections (v0.4 checks, personal context, test connections from the hook)"
-"$PY" -m pcp_conformance run $PERSONAL $V04 $CONN_HOOK --only "$CONN_IDS"
+"$PY" -m pcp_conformance run $PERSONAL $V04 $CONN_HOOK --only "$CONN_IDS,DISC-15"
 echo "== further partitions (v0.4 checks, team context: also_in and a partition's own encryption)"
 "$PY" -m pcp_conformance run $TEAM $V04 --only "$ALSO_IDS"
 echo "== no change feed (v0.4 checks, personal context: also_in without partitions; the feed is not declared)"
