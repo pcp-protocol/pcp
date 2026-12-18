@@ -1,0 +1,31 @@
+{
+  "changes": [
+    {
+      "path": "operations/lab-safety",
+      "id": "pg-77",
+      "title": "Lab safety rules",
+      "updated": "2026-11-20T09:00:00Z",
+      "type": "procedural",
+      "partition": "operations",
+      "also_in": [
+        "research"
+      ],
+      "lifecycle": "active",
+      "changed_at": "2026-11-20T09:00:00Z"
+    },
+    {
+      "id": "pg-12",
+      "partition": "research",
+      "changed_at": "2026-11-30T03:00:00Z",
+      "reason": "expired"
+    },
+    {
+      "id": "pg-40",
+      "partition": "default",
+      "changed_at": "2026-11-30T10:00:00Z",
+      "reason": "deleted"
+    }
+  ],
+  "next_cursor": "c2VxPTQxMjI",
+  "has_more": false
+}

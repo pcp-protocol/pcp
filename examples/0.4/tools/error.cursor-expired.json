@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "cursor_expired",
+    "message": "The cursor is older than 30 days. Sync again from the start."
+  }
+}

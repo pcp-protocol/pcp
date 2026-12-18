@@ -1,0 +1,6 @@
+{
+  "pcp_version": "0.4",
+  "multi_context": true,
+  "context_url_template": "https://host.example/pcp/{context}",
+  "connection_data": "live"
+}
