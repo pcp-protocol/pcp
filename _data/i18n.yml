@@ -1,0 +1,6 @@
+en: { name: English, spec: Spec, conformance: Conformance, roadmap: Roadmap, skip: Skip to content, foot: "An open protocol, developed in public. Apache 2.0." }
+es: { name: Español, spec: Especificación, conformance: Conformidad, roadmap: Hoja de ruta, skip: Ir al contenido, foot: "Un protocolo abierto, desarrollado en público. Apache 2.0." }
+de: { name: Deutsch, spec: Spezifikation, conformance: Konformität, roadmap: Roadmap, skip: Zum Inhalt, foot: "Ein offenes Protokoll, öffentlich entwickelt. Apache 2.0." }
+fr: { name: Français, spec: Spécification, conformance: Conformité, roadmap: Feuille de route, skip: Aller au contenu, foot: "Un protocole ouvert, développé en public. Apache 2.0." }
+ja: { name: 日本語, spec: 仕様, conformance: 適合性, roadmap: ロードマップ, skip: 本文へ, foot: "公開の場で開発されるオープンなプロトコル。Apache 2.0。" }
+ko: { name: 한국어, spec: 사양, conformance: 적합성, roadmap: 로드맵, skip: 본문으로, foot: "공개적으로 개발되는 개방형 프로토콜. Apache 2.0." }

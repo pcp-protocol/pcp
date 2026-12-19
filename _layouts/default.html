@@ -1,0 +1,55 @@
+{%- assign langs = "en,es,de,fr,ja,ko" | split: "," -%}
+{%- assign lang = page.lang | default: "en" -%}
+{%- assign t = site.data.i18n[lang] -%}
+{%- assign is_home = false -%}
+{%- if page.url == "/" -%}{%- assign is_home = true -%}{%- endif -%}
+{%- for l in langs -%}{%- assign lu = "/" | append: l | append: "/" -%}{%- if page.url == lu -%}{%- assign is_home = true -%}{%- endif -%}{%- endfor -%}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  {% include head-custom.html %}
+  {%- if is_home %}
+  {% for l in langs %}<link rel="alternate" hreflang="{{ l }}" href="{% if l == 'en' %}{{ '/' | absolute_url }}{% else %}{{ '/' | append: l | append: '/' | absolute_url }}{% endif %}">
+  {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ '/' | absolute_url }}">
+  {%- endif %}
+  <link rel="preload" href="{{ '/assets/fonts/newsreader.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+</head>
+<body class="{% if is_home %}home{% else %}doc{% endif %}">
+  <a class="skip" href="#content">{{ t.skip }}</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="{% if lang == 'en' %}{{ '/' | relative_url }}{% else %}{{ '/' | append: lang | append: '/' | relative_url }}{% endif %}">
+        <img src="{{ '/assets/favicon.svg' | relative_url }}" alt="" width="30" height="30">
+        <span>Portable Context Protocol</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="{{ '/SPEC.html' | relative_url }}">{{ t.spec }}</a>
+        <a href="https://github.com/pcp-protocol/pcp/tree/main/conformance">{{ t.conformance }}</a>
+        <a href="{{ '/ROADMAP.html' | relative_url }}">{{ t.roadmap }}</a>
+        <a href="https://github.com/pcp-protocol/pcp">GitHub</a>
+      </nav>
+    </div>
+    {%- if is_home %}
+    <div class="wrap">
+      <nav class="langs" aria-label="Language">
+        {% for l in langs %}<a {% if l == lang %}aria-current="true" {% endif %}lang="{{ l }}" hreflang="{{ l }}" href="{% if l == 'en' %}{{ '/' | relative_url }}{% else %}{{ '/' | append: l | append: '/' | relative_url }}{% endif %}">{{ site.data.i18n[l].name }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    {%- endif %}
+  </header>
+  <main id="content" class="wrap prose">
+    {{ content }}
+  </main>
+  <footer class="bottom">
+    <div class="wrap">
+      <img src="{{ '/assets/mark.svg' | relative_url }}" alt="" width="26" height="26">
+      <span>{{ t.foot }}</span>
+    </div>
+  </footer>
+</body>
+</html>
