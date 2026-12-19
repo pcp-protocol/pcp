@@ -361,3 +361,12 @@ the projects above. If a governed standard emerges at PCP's own level (an
 MCP memory or profile extension, or a live-serving portability standard),
 PCP's memory (§5) and export (§8) should be mapped onto it and this document
 extended, rather than a parallel shape kept (SPEC §11).
+
+## 12. SAIHM
+
+The SAIHM draft (`draft-saihm-memory-protocol`), which the W3C AI Agent
+Memory Interoperability Community Group builds on, is a protocol and not
+only a format, so its mapping has its own page:
+[`saihm-mapping.md`](saihm-mapping.md). It covers concepts, tools, the
+import table (format `saihm`), carrying a page in a cell, and what a server
+that supports both has to do. It is a first draft for discussion.
