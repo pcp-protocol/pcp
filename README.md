@@ -3,12 +3,18 @@
 <img src="assets/banner.svg" alt="PCP, the Portable Context Protocol: portable AI context behind one URL you control" width="100%">
 
 <p>
-  <a href="https://github.com/pcp-protocol/pcp/blob/main/SPEC.md"><img src="https://img.shields.io/badge/spec-v0.4--rc1-185FA5?style=flat-square&labelColor=12243A" alt="Spec v0.4, release candidate 1"></a>
-  <a href="#status"><img src="https://img.shields.io/badge/status-release%20candidate-85B7EB?style=flat-square&labelColor=12243A" alt="Release candidate, open for comment"></a>
-  <a href="https://github.com/pcp-protocol/pcp/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/pcp-protocol/pcp/check.yml?branch=main&style=flat-square&labelColor=12243A&label=conformance%20suite" alt="Conformance suite on the reference server"></a>
-  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/built%20on-MCP%20·%20OAuth%202.1%20·%20Markdown-185FA5?style=flat-square&labelColor=12243A" alt="Built on MCP, OAuth 2.1 and Markdown"></a>
-  <a href="https://github.com/pcp-protocol/pcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-4B5A6B?style=flat-square&labelColor=12243A" alt="Apache 2.0"></a>
+  <a href="https://github.com/pcp-protocol/pcp/blob/main/SPEC.md"><img src="https://img.shields.io/badge/spec-v0.4--rc1-C8341C?style=flat-square&labelColor=17130E" alt="Spec v0.4, release candidate 1"></a>
+  <a href="#status"><img src="https://img.shields.io/badge/status-release%20candidate-8A7F6C?style=flat-square&labelColor=17130E" alt="Release candidate, open for comment"></a>
+  <a href="https://github.com/pcp-protocol/pcp/actions/workflows/check.yml"><img src="https://img.shields.io/github/actions/workflow/status/pcp-protocol/pcp/check.yml?branch=main&style=flat-square&labelColor=17130E&label=conformance%20suite" alt="Conformance suite on the reference server"></a>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/built%20on-MCP%20·%20OAuth%202.1%20·%20Markdown-C8341C?style=flat-square&labelColor=17130E" alt="Built on MCP, OAuth 2.1 and Markdown"></a>
+  <a href="https://github.com/pcp-protocol/pcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-6F6657?style=flat-square&labelColor=17130E" alt="Apache 2.0"></a>
 </p>
+
+<div class="pcp-lang" markdown="1">
+
+**English** · [Español](es/index.md) · [Deutsch](de/index.md) · [Français](fr/index.md) · [日本語](ja/index.md) · [한국어](ko/index.md)
+
+</div>
 
 # Portable Context Protocol
 

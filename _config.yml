@@ -1,2 +1,5 @@
 title: Portable Context Protocol
 description: An open, independent protocol for AI context you own. Profile, memory and connections behind one URL, for any MCP client.
+url: https://portablecontextprotocol.org
+plugins:
+  - jekyll-seo-tag

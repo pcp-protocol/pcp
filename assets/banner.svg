@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Portable Context Protocol: profile, memory and connections, behind one URL you control.">
-  <rect width="1200" height="360" fill="#F4F6F9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Portable Context Protocol: AI context you own, behind one URL you control.">
+  <rect width="1200" height="360" fill="#F6F1E7"/>
+  <g stroke="#17130E" stroke-opacity="0.06">
+    <path d="M0 72h1200M0 120h1200M0 168h1200M0 216h1200M0 264h1200M0 312h1200"/>
+  </g>
+  <rect x="0" y="0" width="1200" height="6" fill="#17130E"/>
 
-  <!-- mark: context handed from one place to another -->
-  <g transform="translate(84,100) scale(1.6)">
-    <rect x="12" y="12" width="52" height="52" rx="12" fill="none" stroke="#185FA5" stroke-width="8"/>
-    <rect x="36" y="36" width="52" height="52" rx="12" fill="#185FA5"/>
+  <!-- mark: the context (brackets) around you (the dot) -->
+  <g transform="translate(72,108) scale(1.44)">
+    <rect width="100" height="100" fill="#17130E"/>
+    <path d="M38 22H24v56h14M62 22h14v56H62" fill="none" stroke="#F6F1E7" stroke-width="10"/>
+    <circle cx="50" cy="50" r="10" fill="#E8492E"/>
   </g>
 
-  <!-- kicker -->
-  <text x="300" y="150" fill="#185FA5" font-family="ui-monospace,'SFMono-Regular',Menlo,monospace" font-size="15" letter-spacing="3">OPEN PROTOCOL · v0.4</text>
-
-  <!-- wordmark -->
-  <text x="298" y="212" fill="#12243A" font-family="ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="56" font-weight="700">Portable Context Protocol</text>
-
-  <!-- tagline -->
-  <text x="300" y="256" fill="#4B5A6B" font-family="ui-sans-serif,system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="22">Profile, memory and connections, behind one URL you control.</text>
+  <text x="268" y="134" fill="#C8341C" font-family="'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="15" letter-spacing="3">OPEN PROTOCOL · v0.4</text>
+  <text x="265" y="204" fill="#17130E" font-family="Newsreader,'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif" font-size="64" font-weight="500" letter-spacing="-1.5">Portable Context Protocol</text>
+  <text x="268" y="250" fill="#3D362C" font-family="Newsreader,'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif" font-size="24" font-style="italic">AI context you own, behind one URL you control.</text>
 </svg>
