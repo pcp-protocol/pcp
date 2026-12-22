@@ -70,8 +70,32 @@
       "if": { "properties": { "status": { "const": "complete" } } },
       "then": {
         "required": ["completed_at"],
-        "properties": { "residue": { "additionalProperties": { "const": 0 } } }
+        "properties": {
+          "residue": { "additionalProperties": { "const": 0 } },
+          "propagation": { "items": { "properties": { "status": { "const": "ok" } } } }
+        }
       }
+    },
+    {
+      "if": { "properties": { "status": { "const": "pending_propagation" } } },
+      "then": {
+        "required": ["propagation"],
+        "properties": {
+          "residue": { "additionalProperties": { "const": 0 } },
+          "propagation": {
+            "contains": { "properties": { "status": { "const": "pending" } } },
+            "items": {
+              "properties": { "status": { "enum": ["ok", "pending"] } },
+              "if": { "properties": { "status": { "const": "pending" } } },
+              "then": { "required": ["due_by"] }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "principal" } } },
+      "then": { "properties": { "subject_digest": false } }
     }
   ]
 }

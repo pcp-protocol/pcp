@@ -119,6 +119,49 @@ def review(t, rec):
                    "an unapplied write does not say it became a proposal")
 
 
+@check("SCOPE-02", "MEM-04", "MEM-21", "TOOL-06", tools=("memory_propose", "review_list", "review_resolve", "memory_read"),
+       writes=True)
+def review_gates(t, rec):
+    """Proposals pass the same gates as pages. Contexts without review have nothing to check here: other
+    checks cover the same ids for pages."""
+    if "review" not in t.features():
+        return
+    t.need_writes()
+    sens = t.mcp(t.token(["memory:read", "memory:write", "memory:review", "memory.sensitive:read",
+                          "memory.sensitive:write"]))
+    plain = _owner(t)                                # a reviewer without memory.sensitive:read
+    canary = t.canary("gate")
+    path = t.test_path("sensitive-proposal-" + canary[-6:])
+    p = sens.call("memory_propose", {"path": path, "body": f"Secret {canary}",
+                                     "frontmatter": {"title": f"Secret {canary}", "sensitivity": "sensitive"}})
+    if p.is_tool_error():
+        raise Skip(f"memory_propose failed: {p.tool_text()[:100]}")
+    rev = (p.structured() or {}).get("revision", "")
+    leaks = [name for name, args in (("review_list", {}), ("memory_read", {"path": path, "revision": rev}),
+                                     ("memory_read", {"path": path}),
+                                     ("memory_search", {"query": canary, "include_review": True}))
+             if canary in _blob(plain.call(name, args))]
+    rec.expect("SCOPE-02", not leaks, f"a sensitive proposal reached a reviewer without memory.sensitive:read through {leaks}")
+    lst = sens.call("review_list", {})
+    errs = t.tool_schema_errors("review_list", "output", lst.structured() or {})
+    rec.expect("TOOL-06", not errs, f"review_list: {errs[:2]}")
+    style = f"style/pcp-conformance-proposal-{t.run_id}"
+    ps = sens.call("memory_propose", {"path": style, "body": "Writes short sentences.", "frontmatter": {"title": "style"}})
+    sfm = (sens.call("memory_read", {"path": style, "revision": (ps.structured() or {}).get("revision", "")}).structured()
+           or {}).get("frontmatter", {})
+    rec.expect("MEM-21", sfm.get("sensitivity") == "sensitive",
+               f"a style/ page proposed without sensitivity is stored as {sfm.get('sensitivity')!r}")
+    tools = {x["name"] for x in (sens.list_tools()[1] or [])}
+    if "review_resolve" not in tools:
+        rec.skip("MEM-04", "the server resolves reviews on its management surface only")
+        return
+    for verb in ("reject", "approve"):               # a refusal of the second is fine; a contradictory record is not
+        sens.call("review_resolve", {"path": path, "revision": rev, "verb": verb})
+    fm = (sens.call("memory_read", {"path": path}).structured() or {}).get("frontmatter")
+    errs = t.schema_errors("memory.page.schema.json", fm) if fm else []
+    rec.expect("MEM-04", not errs, f"a proposal that was rejected and then approved is stored as {errs[:2]}")
+
+
 @check("SCOPE-06", "SCOPE-07", writes=True)
 def delegation(t, rec):
     if "delegation" not in t.features():

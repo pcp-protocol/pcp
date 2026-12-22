@@ -158,7 +158,7 @@ which stay `SKIP` because the reference server lacks what they need:
 Because `export` is `false`, no conformance claim is possible for the
 reference server, and each run says so in a note.
 
-Last, the suite runs against eleven deliberately broken builds of the server,
+Last, the suite runs against fourteen deliberately broken builds of the server,
 each of which must make it fail on the requirement it breaks:
 
 | `--break` | Violation | Must fail |
@@ -174,6 +174,9 @@ each of which must make it fail on the requirement it breaks:
 | `alsoin-write` | `write` on a further partition lets a principal change the page | SCOPE-09 |
 | `alsoin-leak` | A page with `also_in` is readable by every principal | SCOPE-10 |
 | `partition-custody` | A partition declares a party the context's `encryption` does not list | KEY-24 |
+| `review-leak` | A sensitive proposal reaches a reviewer without `memory.sensitive:read` | SCOPE-02 |
+| `review-reopen` | A rejected proposal can be approved, and is stored as both | MEM-04 |
+| `style-proposal` | A page proposed under `style/` is not stored as sensitive | MEM-21 |
 
 CI runs the same script.
 

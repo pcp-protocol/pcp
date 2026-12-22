@@ -1059,7 +1059,9 @@ Which partitions and principals need review is server policy.
 4. Proposed and rejected pages and revisions MUST NOT be returned by default
    retrieval. They are returned only when the caller asks
    (`include_review`) and may see them: their author, or principals with
-   `review` on the partition.
+   `review` on the partition. `memory_read` has no `include_review`: naming
+   the page or the revision is asking. The sensitivity gate applies to
+   proposals as it does to pages (§5.3 item 3).
 5. A server MAY resolve reviews only on its own management surface and not
    offer `review_resolve`. It MUST still keep the review fields.
 
@@ -2132,7 +2134,9 @@ For each page in the archive, an importer in import mode:
    renamed.
 6. **Is idempotent.** The idempotency key is the source path
    (`x_import.path`, or else the page's path) together with the SHA-256 of
-   the file as received (`x_import.sha256`). A page whose key matches is
+   the file as received (`x_import.sha256`). The hash is over the bytes, so
+   a file that differs only in the order of its keys or its final newline is
+   a new file. A page whose key matches is
    skipped as a duplicate, so running an import twice changes nothing,
    while an edited source page (a new hash) is imported again under
    `on_conflict`.
