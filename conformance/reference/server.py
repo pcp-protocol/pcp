@@ -72,6 +72,15 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def stamp(previous=None):
+    """`updated` for a write: microseconds, and never the value it replaces, so two writes in the same
+    second differ and a stale `expected_updated` cannot match (SPEC §6.2)."""
+    while True:
+        t = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        if t != previous:
+            return t
+
+
 def esc(s):
     return html.escape(str(s), quote=True)
 
@@ -587,6 +596,18 @@ class Call:
             return False
         return True
 
+    def sees_revision(self, r):
+        """Its author and the reviewers of its partition see a revision (SPEC §5.4 item 4), and both gates
+        apply (§5.3 item 3): one that is sensitive, or that changes a sensitive page, needs
+        memory.sensitive:read."""
+        fm = r["fm"]
+        if fm["source"]["principal"] != self.principal and not self.can("review", fm.get("partition", "default")):
+            return False
+        if self.has("memory.sensitive:read") or "review-leak" in Config.breaks:
+            return True
+        page = self.ctx.pages.get(r["path"])
+        return all(x.get("sensitivity") != "sensitive" for x in (fm, page["fm"] if page else {}))
+
     def find(self, path):
         for p in self.ctx.pages:
             if p.lower() == path.lower():
@@ -688,7 +709,10 @@ class Call:
             raise ToolError("invalid_input", "frontmatter fails the page schema", violations=errs[:10])
         source = {"origin": src_in.get("origin", "chat"), **{k: v for k, v in src_in.items() if k != "origin"},
                   "principal": self.principal, "client": self.client}
-        t = now()
+        t = stamp(existing["fm"]["updated"] if existing else None)
+        if not existing and path.startswith("style/") and "sensitivity" not in fm_in and \
+                not (propose and "style-proposal" in Config.breaks):
+            fm_in["sensitivity"] = "sensitive"       # SPEC §5.7: a proposed page is created here too
         if propose or (not can_write and "review" in self.ctx.features):
             rid = "rev_" + secrets.token_hex(6)
             fm = {**fm_in, "updated": t, "source": source,
@@ -708,8 +732,6 @@ class Call:
                 return {"path": path, "revision": rid, "review_state": "proposed", "target_exists": exists}, None
             return {"path": path, "applied": False, "review_state": "proposed", "revision": rid}, None
         fm = {**fm_in, "updated": t, "source": source}
-        if not existing and path.startswith("style/") and "sensitivity" not in fm:
-            fm["sensitivity"] = "sensitive"          # SPEC §5.7
         fm["id"] = existing["fm"]["id"] if existing else "pg_" + secrets.token_hex(6)
         fm["recorded_at"] = existing["fm"]["recorded_at"] if existing else t
         self.ctx.pages[path] = {"fm": fm, "body": body}
@@ -752,8 +774,8 @@ class Call:
             raise ToolError("invalid_input", "give exactly one of path or id")
         if rev:
             r = self.ctx.revisions.get(rev)
-            if not r or (r["fm"]["source"]["principal"] != self.principal and
-                         not self.can("review", r["fm"].get("partition", "default"))):
+            if not r or not self.sees_revision(r) or (path is not None and r["path"] != path) or \
+                    (pid is not None and r["fm"]["id"] != pid):
                 raise ToolError("not_found", "no such revision")
             path, fm, body = r["path"], r["fm"], r["body"]
         else:
@@ -767,7 +789,7 @@ class Call:
             self.touched.append(page)
             fm, body = page["fm"], page["body"]
         pending = sum(1 for r in self.ctx.revisions.values() if r["path"] == path and r["base"] and
-                      r["fm"]["review"]["state"] == "proposed")
+                      r["fm"]["review"]["state"] == "proposed" and self.sees_revision(r))
         out = {"path": path, "frontmatter": self.view(fm), "body": body, "pending_revisions": pending}
         return out, frame([(page_attrs(path, fm, "revision" if rev else "page"), body)])
 
@@ -901,13 +923,11 @@ class Call:
         items = []
         for rid, r in self.ctx.revisions.items():
             fm = r["fm"]
-            part = fm.get("partition", "default")
-            if fm["review"]["state"] != "proposed":
+            if fm["review"]["state"] != "proposed" or not self.sees_revision(r):
                 continue
-            if fm["source"]["principal"] == self.principal or self.can("review", part):
-                items.append({"path": r["path"], "revision": rid, "title": fm["title"], "partition": part,
-                              "proposed_by": fm["source"]["principal"], "proposed_at": fm["updated"],
-                              "target_exists": r["base"] is not None})
+            items.append({"path": r["path"], "revision": rid, "title": fm["title"], "state": "proposed",
+                          "partition": fm.get("partition", "default"), "generated": fm["review"]["generated"],
+                          "target_exists": r["base"] is not None})
         return {"items": items}, frame([({"kind": "revision", "path": i["path"], "review": "proposed"}, i["title"]) for i in items])
 
     def review_resolve(self, a):
@@ -917,22 +937,39 @@ class Call:
         part = r["fm"].get("partition", "default")
         if "memory:read" not in self.scopes:
             raise StepUp(["memory:read", "memory:review"])
+        if not self.sees_revision(r):
+            raise ToolError("not_found", "no such revision")
         if not self.can("review", part):
             raise ToolError("forbidden", "no review right on this partition")
-        verb, t = a.get("verb"), now()
+        verb = a.get("verb")
         if verb not in ("approve", "reject"):
             raise ToolError("invalid_input", "verb must be approve or reject")
+        rev, state = r["fm"]["review"], {"approve": "approved", "reject": "rejected"}[verb]
+        done = {"path": r["path"], "revision": a["revision"], "state": state}
+        if rev["state"] == state:
+            return done, None                        # resolved this way before: nothing changes
+        if rev["state"] != "proposed" and "review-reopen" not in Config.breaks:
+            raise ToolError("conflict", f"the revision is already {rev['state']}; propose the change again")
+        page = self.ctx.pages.get(r["path"])
+        # The page as the revision's author saw it: the version it was proposed against or, for a new
+        # page, the proposal itself. Approving anything else would silently undo a later change.
+        current = bool(page) and (page["fm"]["updated"] == r["base"] if r["base"]
+                                  else page.get("revision") == a["revision"])
+        t = stamp(page["fm"]["updated"] if page else None)
         if verb == "approve":
+            if not current:
+                raise ToolError("conflict", "the page changed after this revision was proposed; propose it again")
+            earlier = (page["fm"].get("review") or {}).get("verified") or []
             fm = dict(r["fm"], updated=t)
-            fm["review"] = dict(fm["review"], state="approved", verified=[{"by": self.principal, "at": t}])
+            fm["review"] = dict(rev, state="approved", verified=earlier + [{"by": self.principal, "at": t}])
             self.ctx.pages[r["path"]] = {"fm": fm, "body": r["body"]}
             self.ctx.touch(self.ctx.pages[r["path"]])
             r["fm"] = fm
         else:
-            r["fm"]["review"] = dict(r["fm"]["review"], state="rejected", rejected={"by": self.principal, "at": t})
-            if r["base"] is None:
-                self.ctx.pages[r["path"]]["fm"] = r["fm"]
-        return {"path": r["path"], "revision": a["revision"], "state": r["fm"]["review"]["state"], "updated": t}, None
+            r["fm"] = dict(r["fm"], review=dict(rev, state="rejected", rejected={"by": self.principal, "at": t}))
+            if r["base"] is None and current:
+                page["fm"] = r["fm"]
+        return dict(done, updated=t), None
 
     def partition_list(self, a):
         parts = []
@@ -1545,7 +1582,8 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--break", dest="breaks", action="append", default=[],
                     choices=["sensitive-leak", "audience", "origin", "framing", "conn-removal", "conn-leak",
-                             "feed-removals", "feed-leak", "alsoin-write", "alsoin-leak", "partition-custody"],
+                             "feed-removals", "feed-leak", "alsoin-write", "alsoin-leak", "partition-custody",
+                             "review-leak", "review-reopen", "style-proposal"],
                     help="introduce a deliberate violation (to test the suite)")
     a = ap.parse_args()
     Config.port, Config.test_mode, Config.verbose = a.port, a.test_mode, a.verbose

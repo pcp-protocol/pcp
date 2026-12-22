@@ -55,7 +55,9 @@ for case in "sensitive-leak SCOPE-02 personal" "audience AUTH-25 personal" "orig
     "conn-removal CONN-08 personal" "conn-leak CONN-13 personal" \
     "feed-removals MEM-34 personal" "feed-leak MEM-30 personal" \
     "alsoin-write SCOPE-09 team" "alsoin-leak SCOPE-10 team" \
-    "partition-custody KEY-24 team"; do
+    "partition-custody KEY-24 team" \
+    "review-leak SCOPE-02 team" "review-reopen MEM-04 team" \
+    "style-proposal MEM-21 team"; do
   set -- $case
   brk=$1 rid=$2 where=$3
   case "$where" in team) target="$TEAM $(hooks crew)" ;; *) target="$PERSONAL $(hooks dana)" ;; esac

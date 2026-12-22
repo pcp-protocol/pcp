@@ -141,6 +141,26 @@ conformance/run-reference.sh .venv/bin/python
 To check your own server, see the
 [suite README](../conformance/README.md).
 
+## Since the candidate
+
+Fixes from the first outside review
+([#121](https://github.com/pcp-protocol/pcp/issues/121#issuecomment-7929352816)),
+by Lucas Bailey (WhiteMagic Labs). No requirement changed.
+
+- **Schemas** now reject three records the text already ruled out: a page
+  with `review.rejected` whose state is not `rejected` (SPEC §5.4); an
+  erasure receipt whose `status` contradicts its `propagation`, or with a
+  pending store and no `due_by` (SPEC §8.9.3); and a `principal` erasure
+  receipt with a `subject_digest`.
+- **Suite:** on a server with `review`, proposals are now checked against
+  requirements that so far were checked on pages only: SCOPE-02, MEM-04,
+  MEM-21 and TOOL-06. A server that passed them before can fail them now.
+- **Reference server:** the review tools apply the sensitivity gate, keep
+  earlier approvals, refuse to approve a rejected or outdated revision, and
+  return what the `review_list` schema asks for.
+- **Text:** SPEC §5.4 item 4 and §8.7.3 item 6 each gain a clarifying
+  sentence.
+
 ## What happens next
 
 The candidate stays open for comment for at least 14 days. Editorial fixes
