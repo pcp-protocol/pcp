@@ -8,10 +8,11 @@ of 11 October 2026, the custodial profile. "SAIHM §n" is a section of that
 draft; "§n" alone is a section of the PCP specification, and "part n" is a part
 of this page.*
 
-*Status: nobody has implemented this mapping, and the SAIHM author has not
-reviewed it. Where the two documents do not fit, this page says so instead
-of bending either one. Corrections are welcome in
-[issues](https://github.com/pcp-protocol/pcp/issues).*
+*Status: nobody has implemented this mapping. The SAIHM author commented
+on parts 5.3, 5.4 and 5.7 and on questions 5 and 6 on 28 December 2026,
+which is not a review of the whole page. Where the two documents do not
+fit, this page says so instead of bending either one. Corrections are
+welcome in [issues](https://github.com/pcp-protocol/pcp/issues).*
 
 ## 1. In short
 
@@ -173,13 +174,33 @@ state all apply (§5.5). The checks of SAIHM §4.3 (recompute the `cellId`,
 verify the signature, consult the erasure list) come on top. A caller never
 learns from this tool that a cell it may not read exists (§5.3 item 5).
 
+This is stricter than SAIHM, and the two rules conflict. Under SAIHM §4.3
+a recall with no query returns all of the caller's own cells, and the
+covered cells of every active contract that names the caller. It leaves
+out only cells that were erased or that fail verification. So:
+
+- **Another holder's page** reaches the caller only if an active contract
+  covers its cell, as well as the partition (part 5.5). Partition access
+  alone is not enough.
+- **The caller's own page** that PCP withholds, because it has expired,
+  was rejected, or is sensitive and the token lacks
+  `memory.sensitive:read`, is a cell SAIHM says to return. The PCP rule
+  wins on a PCP server, so that recall does not conform to SAIHM §4.3. A
+  server can keep these cases rare: erase a page's cell when the page
+  expires, and give the SAIHM client a token that can read all of the
+  principal's own pages.
+
 ### 5.4 Erasure
 
 1. `saihm_forget` on a cell is a PCP erasure of kind `pages` (§8.9) for the
    page revision in that cell. The PCP rule on who may erase still holds:
    the controller, or a role it appoints. In a personal context that is the
-   holder. In a team context a server either appoints authors for their own
-   pages or answers `not_holder`.
+   holder. SAIHM asks only who holds the cell, not who created the page or
+   who controls the context (SAIHM §4.4). Each author holds the cells they
+   write (part 5.1), so in a team context the server has to appoint every
+   author to erase the cells they hold, and no others. Answering
+   `not_holder` to an author about their own cell does not conform to
+   SAIHM: that error is for a caller who does not hold the cell.
 2. Order. PCP writes its own audit entry first and aborts if it cannot
    (§8.9.2 item 2). Then access is withdrawn, then the SAIHM `FORGET`
    receipt is written (SAIHM §2.8), then the PCP receipt. The two orders
@@ -259,8 +280,10 @@ erased, and when (SAIHM §9.3). PCP goes to some length to keep counts from
 leaking across partitions (§5.3 item 5). Per-context holder ids (part 5.1)
 keep the log from linking a person across contexts, but inside a team
 context the activity of each principal is visible to anyone who knows its
-holder id. SAIHM §9.1 allows a log whose entries the operator can
-restrict; a team context will usually want that.
+holder id. SAIHM §9.1 mentions a log whose entries the operator can
+restrict, but a conforming log in revision 03 is public: SAIHM §2.5 says
+it MUST let any party fetch and list entries. A team context that cannot
+accept that should not switch the SAIHM side on.
 
 ### 5.8 Errors
 
@@ -318,11 +341,13 @@ From PCP, with no place in SAIHM today:
    (§3.4 item 2). Whether the operator endpoint of part 5 is the same resource,
    and how a SAIHM client that is configured with one fixed header value
    obtains and refreshes such a token, is not settled here.
-5. **Public log and team contexts.** Is a restricted log (SAIHM §9.1) still
-   a conforming audit log, given SAIHM §1.5 (h) asks for a public one?
-6. **The eight-tool rule.** Could a PCP server instead list the eight
-   `saihm_*` tools itself, as an extension (§6.5), next to the PCP tools?
-   SAIHM §7 item 1 reads as "exactly eight", which would rule it out.
+5. **Public log and team contexts.** Answered by the draft's author on
+   [28 December 2026](https://lists.w3.org/Archives/Public/public-ai-agent-memory-interop/2026Dec/0063.html):
+   in revision 03 a conforming log is a public one (SAIHM §2.5), so a
+   restricted log is not.
+6. **The eight-tool rule.** Answered in the same message: a PCP server
+   that lists the eight `saihm_*` tools next to its own does not meet
+   SAIHM §7 item 1. The arrangement at the start of part 5 does.
 7. **Test vectors.** Which of the above should become shared test vectors
    first? The import table of part 4.1 and the erasure order of part 5.4 are the
    two that can be tested without changing either specification.
