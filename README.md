@@ -177,6 +177,12 @@ PCP is the *context* refuge; [Refugio](https://github.com/Phantazein-apps/refugi
 - **A PCP server on the same machine.** The spec has a localhost profile (SPEC §9.4), and a runtime on your own device may serve a context over stdio (SPEC §3.1), so nothing would leave your device. Refugio does not host one yet.
 - **Refugio's memory as a PCP context.** Refugio's memory backends (MemPalace, or a Markdown file in a private GitHub repository) do not use PCP's format, and Refugio has no export yet. Mapping them is open work.
 
+## Supporters
+
+You don't have to build anything to stand behind the idea. The [supporter statement](SUPPORTERS.md) is five commitments: people can leave at any time, the record of who wrote and approved what goes with them, they can move a part or the whole, formats are open and decided in public, and customers are chosen, not held.
+
+Signing it says you agree. It is not a claim that your product implements PCP. To add your name, write to **join@portablecontextprotocol.org** or open a pull request on [`SUPPORTERS.md`](SUPPORTERS.md).
+
 ## Get involved
 
 - **Read the spec**: [`SPEC.md`](SPEC.md). Section 11 lists open questions.
