@@ -28,3 +28,5 @@ jobs:
           fi
       - name: Conformance suite against the reference server
         run: conformance/run-reference.sh python3
+      - name: Tools
+        run: python3 -m unittest discover -s tools/pcp_to_slite
